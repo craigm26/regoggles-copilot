@@ -12,11 +12,6 @@ requires-python = ">=3.11"
 authors = [
   { name = "Craig Merry", email = "craigm26@gmail.com" }
 ]
-
-[project.urls]
-Homepage = "https://github.com/craigm26/regoggles-copilot"
-Repository = "https://github.com/craigm26/regoggles-copilot"
-Issues = "https://github.com/craigm26/regoggles-copilot/issues"
 keywords = [
   "regoggles",
   "seeed-studio",
@@ -38,6 +33,11 @@ dependencies = [
   "PyYAML>=6.0.1",
   "mcp>=1.0.0",
 ]
+
+[project.urls]
+Homepage = "https://github.com/craigm26/regoggles-copilot"
+Repository = "https://github.com/craigm26/regoggles-copilot"
+Issues = "https://github.com/craigm26/regoggles-copilot/issues"
 
 [project.optional-dependencies]
 dev = [
