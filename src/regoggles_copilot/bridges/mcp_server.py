@@ -16,7 +16,11 @@ from pathlib import Path
 from typing import Any
 
 from fastapi.testclient import TestClient
-from mcp.server.fastmcp import FastMCP
+
+try:
+    from mcp.server.fastmcp import FastMCP
+except ModuleNotFoundError:  # pragma: no cover - mcp 2.x compatibility
+    from mcp.server.mcpserver import MCPServer as FastMCP
 
 from regoggles_copilot.imu_gestures import ImuGestureClassifier
 from regoggles_copilot.mock_gateway import MockHardwareConfig, create_mock_app
