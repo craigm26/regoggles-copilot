@@ -3,20 +3,22 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>reGoggles Copilot — Live Industrial Telemetry Cockpit</title>
+  <title>reGoggles Copilot — Live Industrial AI Cockpit</title>
   <style>
     :root {
-      --bg: #0b0f14;
-      --panel: #121923;
-      --panel-2: #17212e;
-      --border: #253447;
-      --text: #e7eef7;
-      --muted: #8ea1b8;
+      --bg: #0a0e14;
+      --panel: #111822;
+      --panel-2: #172130;
+      --panel-3: #1c2839;
+      --border: #253549;
+      --text: #edf3fb;
+      --muted: #93a7bf;
       --green: #38d39f;
       --seeed: #8cc63f;
       --amber: #f5b942;
       --red: #f25f5c;
       --cyan: #38bdf8;
+      --purple: #a78bfa;
       --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
@@ -26,24 +28,33 @@
       background: var(--bg);
       color: var(--text);
       font-family: var(--font-sans);
-      line-height: 1.4;
+      line-height: 1.45;
+      min-height: 100vh;
     }
+    body.mode-simple .engineer-only { display: none !important; }
+    body.mode-engineer .simple-only { display: none !important; }
+
+    /* Header */
     header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
+      gap: 14px;
       padding: 12px 20px;
-      background: linear-gradient(90deg, #101722, #141f2d);
+      background: linear-gradient(90deg, #0e1520, #132030);
       border-bottom: 1px solid var(--border);
       flex-wrap: wrap;
+      position: sticky;
+      top: 0;
+      z-index: 20;
     }
     .brand { display: flex; align-items: center; gap: 12px; }
     .led-dot {
-      width: 14px; height: 14px; border-radius: 50%;
+      width: 15px; height: 15px; border-radius: 50%;
       background: #475569;
-      box-shadow: 0 0 10px rgba(71,85,105,0.6);
+      box-shadow: 0 0 10px rgba(71, 85, 105, 0.6);
       transition: background 0.2s, box-shadow 0.2s;
+      flex-shrink: 0;
     }
     .led-green { background: var(--green); box-shadow: 0 0 14px var(--green); }
     .led-amber { background: var(--amber); box-shadow: 0 0 14px var(--amber); }
@@ -52,7 +63,37 @@
     .led-blink { animation: blink 0.8s infinite; }
     .title { font-weight: 700; font-size: 16px; letter-spacing: 0.2px; }
     .subtitle { font-size: 12px; color: var(--muted); }
-    .pill-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+    .header-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    /* Mode Segmented Switch */
+    .mode-switch {
+      display: inline-flex;
+      background: #0b1119;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px;
+      gap: 2px;
+    }
+    .mode-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+    .mode-btn:hover { color: var(--text); background: rgba(255,255,255,0.05); }
+    .mode-btn.active {
+      background: #1f4f2b;
+      color: #ecfccb;
+      box-shadow: inset 0 0 0 1px var(--seeed);
+    }
+
+    .pill-row { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; }
     .pill {
       font-family: var(--font-mono);
       font-size: 11px;
@@ -61,60 +102,176 @@
       border: 1px solid var(--border);
       background: var(--panel);
       color: var(--text);
+      white-space: nowrap;
     }
     .pill.ok { border-color: rgba(56,211,159,0.5); color: var(--green); }
     .pill.warn { border-color: rgba(245,185,66,0.5); color: var(--amber); }
     .pill.bad { border-color: rgba(242,95,92,0.6); color: var(--red); }
 
-    .banner {
-      padding: 7px 20px;
-      font-size: 12px;
-      color: #cbd5e1;
-      background: rgba(140, 198, 63, 0.08);
-      border-bottom: 1px solid rgba(140, 198, 63, 0.22);
+    /* Utility & Shortcut Strip */
+    .utility-bar {
+      padding: 8px 20px;
+      background: rgba(140, 198, 63, 0.06);
+      border-bottom: 1px solid rgba(140, 198, 63, 0.2);
       display: flex;
       justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 10px;
+      font-size: 12px;
+      color: #cbd5e1;
     }
-    main {
-      display: grid;
-      grid-template-columns: 1.25fr 1fr 0.95fr;
-      gap: 14px;
-      padding: 14px 20px 24px;
+    .toggle-group { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .toggle-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      user-select: none;
+      font-size: 12px;
+      color: var(--text);
+    }
+
+    .shortcut-bar {
+      padding: 8px 20px;
+      background: #0d131c;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .shortcuts-list { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .shortcut-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 4px 9px;
+      font-size: 12px;
+      color: var(--muted);
+      cursor: pointer;
+      transition: border-color 0.15s, color 0.15s, background 0.15s;
+    }
+    .shortcut-chip:hover { border-color: var(--cyan); color: var(--text); background: var(--panel-2); }
+    kbd {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--cyan);
+      background: #080d14;
+      border: 1px solid #30445e;
+      border-radius: 4px;
+      padding: 1px 6px;
+    }
+
+    /* Command Bar */
+    .command-shell {
       max-width: 1640px;
-      margin: 0 auto;
+      margin: 12px auto 0;
+      padding: 0 20px;
     }
-    @media (max-width: 1180px) {
-      main { grid-template-columns: 1fr 1fr; }
-    }
-    @media (max-width: 780px) {
-      main { grid-template-columns: 1fr; }
-    }
-    .card {
+    .command-bar {
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 14px;
+      padding: 10px 12px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 8px;
+    }
+    .command-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .command-input {
+      flex: 1;
+      min-width: 220px;
+      background: #090e15;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 12px;
+      color: var(--text);
+      font-size: 13px;
+      font-family: var(--font-sans);
+      outline: none;
+    }
+    .command-input:focus { border-color: var(--cyan); }
+    .command-chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 11px; color: var(--muted); }
+    .cmd-chip {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--cyan);
+      cursor: pointer;
+    }
+    .cmd-chip:hover { border-color: var(--cyan); background: #1d2c3f; }
+    .cmd-feedback { font-size: 12px; color: var(--muted); margin-left: auto; }
+    .mic-listening {
+      border-color: var(--red) !important;
+      background: #4a171c !important;
+      color: #fee2e2 !important;
+      animation: blink 1s infinite;
+    }
+
+    /* Main Workspace Grid */
+    main {
+      display: grid;
+      gap: 14px;
+      padding: 14px 20px 28px;
+      max-width: 1640px;
+      margin: 0 auto;
+    }
+    body.mode-simple main {
+      grid-template-columns: 1.15fr 1fr;
+      max-width: 1320px;
+    }
+    body.mode-engineer main {
+      grid-template-columns: 1.25fr 1fr 0.95fr;
+    }
+    @media (max-width: 1180px) {
+      body.mode-engineer main { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 860px) {
+      body.mode-simple main,
+      body.mode-engineer main { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
     }
     .card h2 {
       margin: 0;
       font-size: 13px;
       text-transform: uppercase;
-      letter-spacing: 0.8px;
+      letter-spacing: 0.75px;
       color: var(--muted);
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
     }
+
+    /* Viewport */
     .viewport-wrap {
       position: relative;
       background: #070a0e;
-      border-radius: 8px;
+      border-radius: 9px;
       overflow: hidden;
       border: 1px solid var(--border);
       aspect-ratio: 16 / 9;
@@ -140,32 +297,158 @@
     }
     .hud-row { display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
     .hud-chip {
-      background: rgba(11, 15, 20, 0.78);
+      background: rgba(10, 14, 20, 0.8);
       border: 1px solid rgba(255, 255, 255, 0.14);
       padding: 3px 8px;
       border-radius: 5px;
     }
-    .controls { display: flex; flex-wrap: wrap; gap: 7px; }
+
+    /* Plain-English Status Hero Card */
+    .status-hero {
+      background: #0d1622;
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--green);
+      border-radius: 9px;
+      padding: 11px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .status-hero.warn { border-left-color: var(--amber); background: rgba(245, 185, 66, 0.07); }
+    .status-hero.danger { border-left-color: var(--red); background: rgba(242, 95, 92, 0.09); }
+    .status-hero.info { border-left-color: var(--cyan); }
+    .status-headline { font-size: 15px; font-weight: 700; color: var(--text); }
+    .status-detail { font-size: 13px; color: #c7d6e8; }
+
+    .tts-box {
+      background: #0b131d;
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    /* Buttons & Controls */
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .big-actions-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 9px;
+    }
+    @media (max-width: 520px) { .big-actions-grid { grid-template-columns: 1fr; } }
+
     button, select {
       font-family: var(--font-sans);
       font-size: 12px;
       font-weight: 600;
-      padding: 7px 11px;
-      border-radius: 7px;
+      padding: 8px 12px;
+      border-radius: 8px;
       border: 1px solid var(--border);
       background: var(--panel-2);
       color: var(--text);
       cursor: pointer;
       transition: transform 0.08s, border-color 0.15s, background 0.15s;
     }
-    button:hover { border-color: var(--cyan); background: #1d2b3b; }
+    button:hover { border-color: var(--cyan); background: #1e2d40; }
     button:active { transform: translateY(1px); }
     button.primary { background: #1f4f2b; border-color: var(--seeed); color: #ecfccb; }
     button.primary:hover { background: #296638; }
+    button.accent { background: #13344d; border-color: var(--cyan); color: #e0f2fe; }
+    button.accent:hover { background: #1a4768; }
     button.warn { background: #422e0c; border-color: var(--amber); color: #fef3c7; }
+    button.warn:hover { background: #593e11; }
     button.danger { background: #4a171c; border-color: var(--red); color: #fee2e2; }
+    button.danger:hover { background: #641e25; }
+    button.big-btn {
+      padding: 12px 14px;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      text-align: left;
+    }
     button:disabled { opacity: 0.45; cursor: not-allowed; }
+    select { max-width: 100%; }
 
+    /* Interactive SOP Walkthrough */
+    .progress-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .progress-track {
+      height: 8px;
+      background: #0a1018;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--seeed), var(--green));
+      transition: width 0.25s ease;
+    }
+    .progress-fill.halted { background: linear-gradient(90deg, #dc2626, var(--red)); }
+    .active-step-card {
+      background: #101b29;
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .active-step-kicker {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--cyan);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+    }
+    .active-step-title { font-size: 16px; font-weight: 700; }
+    .active-step-prompt { font-size: 13px; color: #d6e4f5; }
+
+    .sop-steps { display: flex; flex-direction: column; gap: 6px; max-height: 280px; overflow-y: auto; }
+    .sop-step {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12px;
+    }
+    .sop-step.current { border-color: var(--cyan); background: #142436; }
+    .badge {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .badge.passed { background: rgba(56,211,159,0.18); color: var(--green); }
+    .badge.pending { background: rgba(147,167,191,0.16); color: var(--muted); }
+    .badge.active { background: rgba(56,189,248,0.2); color: var(--cyan); }
+    .badge.hazard_blocked, .badge.impact_alert { background: rgba(242,95,92,0.2); color: var(--red); }
+    .badge.rejected_by_operator, .badge.quality_failed { background: rgba(245,185,66,0.2); color: var(--amber); }
+
+    /* Engineer Telemetry Widgets */
     canvas#imuCanvas {
       width: 100%;
       height: 195px;
@@ -212,42 +495,6 @@
     .event-line.danger { border-left-color: var(--red); }
     .event-line.ok { border-left-color: var(--green); }
 
-    .sop-steps { display: flex; flex-direction: column; gap: 6px; }
-    .sop-step {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      border-radius: 7px;
-      padding: 7px 10px;
-      font-size: 12px;
-    }
-    .badge {
-      font-family: var(--font-mono);
-      font-size: 10px;
-      font-weight: 700;
-      padding: 2px 7px;
-      border-radius: 999px;
-      text-transform: uppercase;
-    }
-    .badge.passed { background: rgba(56,211,159,0.18); color: var(--green); }
-    .badge.hazard_blocked, .badge.impact_alert { background: rgba(242,95,92,0.2); color: var(--red); }
-    .badge.rejected_by_operator, .badge.quality_failed { background: rgba(245,185,66,0.2); color: var(--amber); }
-
-    .tts-box {
-      background: #0b131d;
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      border-radius: 8px;
-      padding: 9px 12px;
-      font-size: 13px;
-      min-height: 44px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
     .slider-row {
       display: flex;
       align-items: center;
@@ -256,41 +503,260 @@
     }
     .slider-row input[type=range] { flex: 1; accent-color: var(--amber); }
     .span-2 { grid-column: span 2; }
+    body.mode-simple .span-2 { grid-column: span 1; }
     @media (max-width: 1180px) { .span-2 { grid-column: span 1; } }
+
+    /* Drawer & Modal */
+    .overlay-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 6, 10, 0.72);
+      z-index: 40;
+      display: none;
+    }
+    .overlay-backdrop.open { display: block; }
+
+    .drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      width: min(680px, 95vw);
+      height: 100vh;
+      background: #0f1621;
+      border-left: 1px solid var(--border);
+      z-index: 50;
+      display: none;
+      flex-direction: column;
+      box-shadow: -12px 0 40px rgba(0, 0, 0, 0.55);
+    }
+    .drawer.open { display: flex; }
+    .drawer-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .drawer-tabs {
+      display: flex;
+      gap: 6px;
+      padding: 10px 18px;
+      border-bottom: 1px solid var(--border);
+      background: #0b1119;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      padding: 6px 12px;
+      font-size: 12px;
+      border-radius: 7px;
+    }
+    .tab-btn.active {
+      background: #14324a;
+      border-color: var(--cyan);
+      color: #e0f2fe;
+    }
+    .drawer-body {
+      padding: 16px 18px;
+      overflow-y: auto;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .code-box {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      background: #070b10;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      overflow-x: auto;
+      color: #d9e7f8;
+      margin: 0;
+    }
+
+    .tamper-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    .tamper-step {
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 11px 13px;
+      background: var(--panel-2);
+    }
+    .tamper-step.ok { border-color: rgba(56, 211, 159, 0.55); }
+    .tamper-step.caught { border-color: rgba(242, 95, 92, 0.7); background: rgba(242, 95, 92, 0.08); }
+
+    .md-view h1 { font-size: 18px; margin: 0 0 8px; color: var(--text); }
+    .md-view h2 { font-size: 14px; margin: 14px 0 6px; color: var(--cyan); text-transform: uppercase; letter-spacing: 0.6px; }
+    .md-view ul { margin: 6px 0 10px; padding-left: 18px; }
+    .md-view blockquote {
+      margin: 8px 0;
+      padding: 8px 12px;
+      border-left: 3px solid var(--amber);
+      background: rgba(245, 185, 66, 0.08);
+      border-radius: 0 6px 6px 0;
+      font-size: 12px;
+    }
+    .md-view table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      margin-top: 6px;
+    }
+    .md-view th, .md-view td {
+      border: 1px solid var(--border);
+      padding: 6px 8px;
+      text-align: left;
+    }
+    .md-view th { background: var(--panel-2); color: var(--muted); }
+
+    /* Modal */
+    .modal {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: min(580px, 94vw);
+      background: #0f1621;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      z-index: 55;
+      display: none;
+      flex-direction: column;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      overflow: hidden;
+    }
+    .modal.open { display: flex; }
+    .modal-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .modal-body {
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .form-field { display: flex; flex-direction: column; gap: 5px; }
+    .form-field label { font-size: 12px; font-weight: 600; color: var(--muted); }
+    .form-input, .form-textarea {
+      width: 100%;
+      background: #090e15;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      color: var(--text);
+      font-size: 13px;
+      font-family: var(--font-sans);
+      outline: none;
+    }
+    .form-textarea { min-height: 92px; resize: vertical; line-height: 1.45; }
+    .form-input:focus, .form-textarea:focus { border-color: var(--cyan); }
+    .preset-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .hidden { display: none !important; }
   </style>
 </head>
-<body>
+<body class="mode-simple">
   <header>
     <div class="brand">
       <div id="ledDot" class="led-dot" title="Peripheral iod LED"></div>
       <div>
-        <div class="title">reGoggles Copilot — Live Industrial Telemetry Cockpit</div>
-        <div class="subtitle">Seeed Studio reGoggles A1011 · Allwinner V881M3-WB2 (1 TOPS NPU) + WQ7036AX Audio · Screenless Hands-Free AI</div>
+        <div class="title">reGoggles Copilot — Live Industrial AI Cockpit</div>
+        <div class="subtitle">Seeed Studio reGoggles A1011 · Hands-Free Vision, 6-Axis IMU &amp; Tamper-Evident SOPs</div>
       </div>
     </div>
-    <div class="pill-row">
-      <span id="wsPill" class="pill warn">WS: connecting…</span>
-      <span id="profilePill" class="pill ok">Stream: 1080p_eis</span>
-      <span id="tempPill" class="pill ok">Temple: 37.5 °C</span>
-      <span id="tofPill" class="pill ok">ToF: 0.85 m</span>
-      <button id="showcaseBtn" class="primary" onclick="runGuidedShowcase()">▶ Run 60s Guided Showcase</button>
+
+    <div class="header-right">
+      <div class="mode-switch" role="group" aria-label="Cockpit View Mode">
+        <button id="btnSimpleMode" class="mode-btn active" onclick="setUiMode('simple')">Simple Mode</button>
+        <button id="btnEngineerMode" class="mode-btn" onclick="setUiMode('engineer')">Engineer Mode</button>
+      </div>
+
+      <div class="pill-row">
+        <span id="wsPill" class="pill warn engineer-only">WS: connecting…</span>
+        <span id="profilePill" class="pill ok">Stream: 1080p_eis</span>
+        <span id="tempPill" class="pill ok">Temple: 37.5 °C</span>
+        <span id="tofPill" class="pill ok">ToF: 0.85 m</span>
+      </div>
+
+      <div class="controls">
+        <button id="showcaseBtn" class="primary" onclick="runGuidedShowcase()">▶ 60s Showcase</button>
+        <button id="openAuditBtn" class="accent" onclick="openAuditDrawer()">📋 Report &amp; Audit</button>
+        <button id="openMcpBtn" onclick="openMcpModal()">⚡ Copy MCP Config</button>
+      </div>
     </div>
   </header>
 
-  <div class="banner">
-    <span><strong>Advisory Decision-Support Only (0 PL/SIL):</strong> Software vision/IMU checks never replace certified PPE, LOTO meters, physical guarding, or hardwired ISO 13850 E-stops.</span>
-    <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
-      <input id="audioCuesToggle" type="checkbox" checked /> Web Audio Chimes
-    </label>
+  <div class="utility-bar">
+    <span><strong>Advisory Decision-Support Only (0 PL/SIL):</strong> Never replaces certified PPE, LOTO meters, guarding, or hardwired ISO 13850 E-stops.</span>
+    <div class="toggle-group">
+      <label class="toggle-label" title="Play synthetic Web Audio confirmation and hazard chimes">
+        <input id="audioCuesToggle" type="checkbox" checked /> Web Audio Chimes
+      </label>
+      <label class="toggle-label" title="Opt-in browser speechSynthesis voice readout for hands-free demos">
+        <input id="browserTtsToggle" type="checkbox" /> Spoken Voice (TTS)
+      </label>
+    </div>
+  </div>
+
+  <div class="shortcut-bar" aria-label="Keyboard Shortcuts">
+    <div class="shortcuts-list">
+      <span style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:0.6px;margin-right:4px;">Shortcuts:</span>
+      <button class="shortcut-chip" onclick="shortcutAction('capture')"><kbd>Space</kbd> Capture</button>
+      <button class="shortcut-chip" onclick="shortcutAction('nod')"><kbd>N</kbd> Nod</button>
+      <button class="shortcut-chip" onclick="shortcutAction('shake')"><kbd>S</kbd> Shake</button>
+      <button class="shortcut-chip" onclick="shortcutAction('hazard')"><kbd>H</kbd> Hazard</button>
+      <button class="shortcut-chip" onclick="shortcutAction('thermal')"><kbd>T</kbd> Thermal</button>
+      <button class="shortcut-chip" onclick="shortcutAction('showcase')"><kbd>G</kbd> 60s Showcase</button>
+    </div>
+    <span id="shortcutContextHint" style="font-size:11px;color:var(--muted);">Tip: Keys work hands-free anywhere outside text inputs</span>
+  </div>
+
+  <!-- Hands-Free Voice / Text Command Bar -->
+  <div class="command-shell">
+    <div class="command-bar">
+      <div class="command-row">
+        <button id="voiceMicBtn" onclick="toggleVoiceRecognition()" title="Speak a hands-free command using Web Speech Recognition">🎤 Voice</button>
+        <input
+          id="commandInput"
+          class="command-input"
+          type="text"
+          placeholder='Say or type a command: "nod", "shake", "hazard", "thermal", "start loto", "status"...'
+          onkeydown="if (event.key === 'Enter') { event.preventDefault(); runCommandInput(); }"
+        />
+        <button class="accent" onclick="runCommandInput()">Run Command</button>
+      </div>
+      <div class="command-chips">
+        <span>Try:</span>
+        <button class="cmd-chip" onclick="executeCommand('nod')">nod</button>
+        <button class="cmd-chip" onclick="executeCommand('shake')">shake</button>
+        <button class="cmd-chip" onclick="executeCommand('hazard')">hazard</button>
+        <button class="cmd-chip" onclick="executeCommand('how hot')">how hot</button>
+        <button class="cmd-chip" onclick="executeCommand('start loto')">start loto</button>
+        <button class="cmd-chip" onclick="executeCommand('start forklift')">start forklift</button>
+        <button class="cmd-chip" onclick="executeCommand('status')">status</button>
+        <span id="commandFeedback" class="cmd-feedback">Powered by offline WQ7036AX voice_intents parser.</span>
+      </div>
+    </div>
   </div>
 
   <main>
-    <!-- Column 1: Egocentric Feed + NPU Quality + Scene Controls -->
+    <!-- Column 1: Live Egocentric Camera + Plain-English Status + Quick Actions -->
     <section class="card">
       <h2>
-        <span>Egocentric Feed (camerad · 12MP / 1080p EIS)</span>
+        <span id="cameraHeading">Egocentric View (camerad · 1080p_eis)</span>
         <span id="frameIdLabel" style="font-family:var(--font-mono);color:var(--cyan);">idle</span>
       </h2>
+
       <div class="viewport-wrap">
         <img id="camImg" alt="Egocentric camera feed" />
         <div class="hud-overlay">
@@ -298,17 +764,47 @@
             <span id="hudNpu" class="hud-chip">NPU Gate: waiting</span>
             <span id="hudVlm" class="hud-chip">VLM: ready</span>
           </div>
-          <div class="hud-row">
+          <div class="hud-row engineer-only">
             <span id="hudLuma" class="hud-chip">Luma: --</span>
             <span id="hudEdge" class="hud-chip">Edge: --</span>
             <span id="hudRed" class="hud-chip">Red%: --</span>
           </div>
         </div>
       </div>
+
+      <div id="statusHero" class="status-hero">
+        <div id="statusHeadline" class="status-headline">Ready for Hands-Free Inspection</div>
+        <div id="statusDetail" class="status-detail">Press Space to capture a frame, or start a step-by-step safety SOP on the right.</div>
+      </div>
+
       <div class="tts-box">
         <div><span style="color:var(--cyan);font-weight:700;">audiod TTS:</span> <span id="ttsText">Ready for hands-free SOP inspection.</span></div>
       </div>
-      <div class="controls">
+
+      <!-- Simple Mode Big Clear Action Buttons -->
+      <div class="big-actions-grid simple-only">
+        <button class="big-btn accent" onclick="captureScene('ppe_and_zone', false)">
+          <span>📷 Capture Safe Frame</span><kbd>Space</kbd>
+        </button>
+        <button class="big-btn primary" onclick="shortcutAction('nod')">
+          <span>✓ Head Nod (Confirm)</span><kbd>N</kbd>
+        </button>
+        <button class="big-btn warn" onclick="shortcutAction('shake')">
+          <span>↺ Head Shake (Flag)</span><kbd>S</kbd>
+        </button>
+        <button class="big-btn danger" onclick="shortcutAction('hazard')">
+          <span>⚠ Inject Live Hazard</span><kbd>H</kbd>
+        </button>
+        <button class="big-btn warn" onclick="toggleThermalStress()">
+          <span id="simpleThermalLabel">🌡️ Simulate Hot Temple (47.5 °C)</span><kbd>T</kbd>
+        </button>
+        <button class="big-btn" onclick="captureScene('cnc_guarding', true)">
+          <span>🌑 Test Low-Light Reject</span><span style="font-size:11px;color:var(--muted);">NPU</span>
+        </button>
+      </div>
+
+      <!-- Engineer Mode Scene Preset Controls -->
+      <div class="controls engineer-only">
         <button onclick="captureScene('ppe_and_zone', false)">PPE &amp; Clear Zone</button>
         <button onclick="captureScene('disconnect_switch', false)">Disconnect OFF</button>
         <button onclick="captureScene('voltage_meter', false)">Zero-Volt Meter</button>
@@ -317,8 +813,61 @@
       </div>
     </section>
 
-    <!-- Column 2: 6-Axis IMU Waveform + Gesture Controls + Thermal Governor -->
-    <section class="card">
+    <!-- Interactive Step-by-Step SOP Walkthrough + Batch Runner -->
+    <section class="card span-2" id="sopCard">
+      <h2>
+        <span>Hands-Free SOP Walkthrough &amp; SHA-256 Audit</span>
+        <span id="auditBadge" class="pill">No session yet</span>
+      </h2>
+
+      <div class="controls">
+        <select id="sopSelect" aria-label="Select SOP Checklist">
+          <option value="electrical_panel_loto.yaml">electrical_panel_loto.yaml (4-step LOTO)</option>
+          <option value="cnc_pre_shift_safety.yaml">cnc_pre_shift_safety.yaml (2-step CNC)</option>
+        </select>
+        <button id="openNewSopBtn" onclick="openNewSopModal()">+ New SOP</button>
+        <button id="startWalkthroughBtn" class="primary" onclick="startSopWalkthrough()">▶ Start Step-by-Step SOP</button>
+        <button class="accent" onclick="runSop(false, false)">⚡ Quick Run Full SOP</button>
+        <button class="danger engineer-only" onclick="runSop(true, false)">Batch + Hazard Halt</button>
+        <button class="warn engineer-only" onclick="runSop(false, true)">Batch + Impact Halt</button>
+        <button id="verifyBtn" disabled onclick="verifyLastAudit()">Verify SHA-256</button>
+        <button id="inspectReportBtn" class="hidden accent" onclick="openAuditDrawer('tamper')">🛡️ Report &amp; Tamper Check</button>
+      </div>
+
+      <!-- Progress Bar -->
+      <div id="sopProgressWrap" class="progress-wrap hidden">
+        <div class="progress-meta">
+          <span id="sopProgressLabel">Walkthrough in progress</span>
+          <span id="sopProgressPercent" style="font-family:var(--font-mono);">0%</span>
+        </div>
+        <div class="progress-track">
+          <div id="sopProgressFill" class="progress-fill"></div>
+        </div>
+      </div>
+
+      <!-- Active Step Interactive Card -->
+      <div id="activeStepCard" class="active-step-card hidden">
+        <div class="active-step-kicker" id="activeStepKicker">STEP 1 OF 4</div>
+        <div class="active-step-title" id="activeStepTitle">Confirm Insulated Gloves &amp; Clear Arc-Flash Boundary</div>
+        <div class="active-step-prompt" id="activeStepPrompt">Step one. Check insulated gloves and clear the panel zone. Nod to confirm.</div>
+        <div class="controls">
+          <button class="primary" onclick="submitSopStep('nod')">✓ Nod — Confirm Step (N)</button>
+          <button class="warn" onclick="submitSopStep('shake')">↺ Shake — Flag Step (S)</button>
+          <button class="danger" onclick="submitSopStep('hazard')">⚠ Inject Hazard (H)</button>
+          <button class="danger engineer-only" onclick="submitSopStep('impact')">⚡ Impact Alert</button>
+          <button onclick="finishSopWalkthrough()">Finish &amp; Export</button>
+        </div>
+      </div>
+
+      <div id="sopSteps" class="sop-steps">
+        <div style="font-size:12px;color:var(--muted);">
+          Click <strong>Start Step-by-Step SOP</strong> to walk through each safety step with live camera frames and Nod/Shake/Hazard controls, or <strong>Quick Run Full SOP</strong> for an instant SHA-256 audit bundle.
+        </div>
+      </div>
+    </section>
+
+    <!-- Engineer-Only: 6-Axis IMU Waveform + Gesture Controls + Thermal Governor -->
+    <section class="card engineer-only">
       <h2>
         <span>6-Axis IMU Gesture Detector (sensord · NumPy)</span>
         <span id="gestureBadge" class="badge passed">IDLE</span>
@@ -350,8 +899,8 @@
       </div>
     </section>
 
-    <!-- Column 3: Live WebSocket /v1/events Stream -->
-    <section class="card">
+    <!-- Engineer-Only: Live WebSocket /v1/events Stream -->
+    <section class="card engineer-only">
       <h2>
         <span>Live WebSocket Stream (/v1/events)</span>
         <button style="padding:3px 8px;font-size:11px;" onclick="document.getElementById('eventFeed').innerHTML=''">Clear</button>
@@ -362,36 +911,179 @@
       </div>
     </section>
 
-    <!-- Bottom Wide Row: Hands-Free SOP Runner + SHA-256 Audit Chain -->
-    <section class="card span-2">
-      <h2>
-        <span>Hands-Free YAML SOP Runner &amp; Synchronized Audit Export</span>
-        <span id="auditBadge" class="pill">No session yet</span>
-      </h2>
-      <div class="controls">
-        <select id="sopSelect">
-          <option value="electrical_panel_loto.yaml">electrical_panel_loto.yaml (4-step LOTO)</option>
-          <option value="cnc_pre_shift_safety.yaml">cnc_pre_shift_safety.yaml (2-step CNC)</option>
-        </select>
-        <button class="primary" onclick="runSop(false, false)">Run Full SOP (All Nod)</button>
-        <button class="danger" onclick="runSop(true, false)">Run SOP + Hazard Halt</button>
-        <button class="warn" onclick="runSop(false, true)">Run SOP + Impact Halt</button>
-        <button id="verifyBtn" disabled onclick="verifyLastAudit()">Verify SHA-256 Chain</button>
-      </div>
-      <div id="sopSteps" class="sop-steps">
-        <div style="font-size:12px;color:var(--muted);">Run an SOP to inspect step verdicts, synced <code>session.json</code>, <code>.rgimu</code> tracks, and SHA-256 audit chain integrity.</div>
-      </div>
-    </section>
-
-    <section class="card">
+    <!-- Engineer-Only: Hardware Capabilities (api.manifest) -->
+    <section class="card engineer-only">
       <h2><span>Hardware Capabilities (api.manifest)</span></h2>
-      <div id="manifestBox" class="feed" style="height:175px;">Loading manifest…</div>
+      <div id="manifestBox" class="feed" style="height:210px;">Loading manifest…</div>
     </section>
   </main>
 
+  <!-- Backdrop -->
+  <div id="overlayBackdrop" class="overlay-backdrop" onclick="closeOverlays()"></div>
+
+  <!-- Inspection Report & Audit Drawer -->
+  <aside id="auditDrawer" class="drawer" aria-label="Inspection Report and Audit Drawer">
+    <div class="drawer-header">
+      <div>
+        <div style="font-weight:700;font-size:15px;">Inspection Report &amp; SHA-256 Audit Drawer</div>
+        <div id="drawerSessionSub" style="font-size:12px;color:var(--muted);font-family:var(--font-mono);">No session loaded yet</div>
+      </div>
+      <div class="controls">
+        <button onclick="loadLatestSessionIntoDrawer()">↻ Refresh</button>
+        <button onclick="closeOverlays()">✕ Close</button>
+      </div>
+    </div>
+
+    <div class="drawer-tabs">
+      <button id="tabBtnReport" class="tab-btn active" onclick="switchDrawerTab('report')">Report (report.md)</button>
+      <button id="tabBtnSession" class="tab-btn" onclick="switchDrawerTab('session')">Manifest (session.json)</button>
+      <button id="tabBtnTamper" class="tab-btn" onclick="switchDrawerTab('tamper')">🛡️ Audit &amp; Tamper Check</button>
+    </div>
+
+    <div class="drawer-body">
+      <div id="drawerEmptyState" class="status-hero info">
+        <div class="status-headline">No inspection session recorded yet</div>
+        <div class="status-detail">Run a Step-by-Step SOP or Quick Run SOP to generate a signed SHA-256 audit log, session.json manifest, and Markdown inspection report.</div>
+      </div>
+
+      <!-- Tab 1: Report Markdown -->
+      <div id="tabPanelReport" class="hidden">
+        <div class="controls" style="margin-bottom:10px;justify-content:space-between;">
+          <span id="drawerVerifyPill" class="pill ok">SHA-256 VERIFIED</span>
+          <button onclick="copyTextWithFeedback(latestSessionData ? latestSessionData.report_md : '', this)">📋 Copy report.md</button>
+        </div>
+        <div id="reportRendered" class="md-view"></div>
+      </div>
+
+      <!-- Tab 2: session.json -->
+      <div id="tabPanelSession" class="hidden">
+        <div class="controls" style="margin-bottom:10px;justify-content:flex-end;">
+          <button onclick="copyTextWithFeedback(latestSessionData ? JSON.stringify(latestSessionData.session_json, null, 2) : '', this)">📋 Copy session.json</button>
+        </div>
+        <pre id="sessionJsonBox" class="code-box">{}</pre>
+      </div>
+
+      <!-- Tab 3: Audit & Tamper Check -->
+      <div id="tabPanelTamper" class="hidden">
+        <div class="status-hero" id="auditSummaryCard">
+          <div class="status-headline" id="auditSummaryTitle">Audit Chain Integrity</div>
+          <div class="status-detail" id="auditSummaryDetail">Verify the SHA-256 hash chain or simulate a 1-byte tamper attack on a safe temporary copy.</div>
+        </div>
+
+        <div class="controls" style="margin:10px 0;">
+          <button class="danger" id="tamperDemoBtn" onclick="runTamperDemo()">🛡️ Simulate 1-Byte Tamper Check</button>
+          <button onclick="verifyLastAudit()">✓ Re-Verify Real Chain</button>
+        </div>
+
+        <div id="tamperResultArea" class="tamper-grid hidden"></div>
+
+        <div style="margin-top:10px;">
+          <div style="font-size:12px;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.6px;">Hash-Chained Audit Entries</div>
+          <pre id="auditEntriesBox" class="code-box">No audit entries yet.</pre>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- One-Click Copy MCP Config Modal -->
+  <div id="mcpModal" class="modal" role="dialog" aria-modal="true" aria-label="Copy MCP Config">
+    <div class="modal-header">
+      <div>
+        <div style="font-weight:700;font-size:15px;">Connect AI Agents via MCP (1-Click Config)</div>
+        <div style="font-size:12px;color:var(--muted);">Paste into Claude Desktop, Cursor, or Antigravity MCP settings</div>
+      </div>
+      <button onclick="closeOverlays()">✕ Close</button>
+    </div>
+    <div class="modal-body">
+      <div class="controls">
+        <button id="mcpModeMock" class="accent" onclick="selectMcpMode('mock')">Mock Hardware (Try Now)</button>
+        <button id="mcpModeLive" onclick="selectMcpMode('live')">Live reGoggles A1011 Gateway</button>
+      </div>
+      <pre id="mcpConfigCode" class="code-box">Loading MCP config…</pre>
+      <div class="controls" style="justify-content:space-between;">
+        <span id="mcpHintText" style="font-size:12px;color:var(--muted);">Uses regoggles-copilot mcp-server stdio transport.</span>
+        <button id="copyMcpJsonBtn" class="primary" onclick="copyMcpConfig()">📋 Copy MCP Config</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- In-Browser Plain-English "+ New SOP" Builder Modal -->
+  <div id="newSopModal" class="modal" role="dialog" aria-modal="true" aria-label="Create New SOP">
+    <div class="modal-header">
+      <div>
+        <div style="font-weight:700;font-size:15px;">Create Plain-English YAML SOP</div>
+        <div style="font-size:12px;color:var(--muted);">Generate &amp; validate a custom industrial checklist with sop_builder.py</div>
+      </div>
+      <button onclick="closeOverlays()">✕ Close</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-field">
+        <label>1-Click Starter Presets (optional)</label>
+        <div id="sopPresetsRow" class="preset-row">
+          <span style="font-size:12px;color:var(--muted);">Loading presets…</span>
+        </div>
+      </div>
+      <div class="form-field">
+        <label for="newSopTitle">SOP Title</label>
+        <input id="newSopTitle" class="form-input" type="text" placeholder="e.g. Hydraulic Press Pre-Shift Safety Check" />
+      </div>
+      <div class="form-field">
+        <label for="newSopSteps">Checklist Steps (one per line or comma-separated)</label>
+        <textarea id="newSopSteps" class="form-textarea" placeholder="Inspect light curtain and two-hand controls&#10;Verify hydraulic lines free of leaks&#10;Confirm emergency stop button unobstructed"></textarea>
+      </div>
+      <div style="display:grid;grid-template-columns:1.5fr 1fr;gap:10px;">
+        <div class="form-field">
+          <label for="newSopEnv">Environment (optional)</label>
+          <input id="newSopEnv" class="form-input" type="text" placeholder="Stamping floor (high noise)" />
+        </div>
+        <div class="form-field">
+          <label for="newSopTof">Max ToF Distance (m, optional)</label>
+          <input id="newSopTof" class="form-input" type="number" step="0.1" min="0.3" max="5.0" placeholder="1.5" />
+        </div>
+      </div>
+      <div id="newSopError" style="font-size:12px;color:var(--red);" class="hidden"></div>
+      <div class="controls" style="justify-content:flex-end;">
+        <button onclick="closeOverlays()">Cancel</button>
+        <button id="createSopBtn" class="accent" onclick="createCustomSop(false)">✓ Create &amp; Select SOP</button>
+        <button id="createAndRunSopBtn" class="primary" onclick="createCustomSop(true)">▶ Create &amp; Start Walkthrough</button>
+      </div>
+    </div>
+  </div>
+
   <script>
+    let uiMode = 'simple';
     let lastSessionDir = null;
+    let latestSessionData = null;
+    let currentTempC = 37.5;
+    let availableSopDetails = [];
+    let sopPresets = [];
+    let selectedSopPresetKey = null;
+    let activeWalkthrough = null;
+    let lastImuSamples = null;
+    let lastImuGesture = 'idle';
     let audioCtx = null;
+    let mcpConfigs = null;
+    let selectedMcpMode = 'mock';
+    let recognition = null;
+    let isListeningVoice = false;
+
+    function setUiMode(mode) {
+      uiMode = mode === 'engineer' ? 'engineer' : 'simple';
+      document.body.classList.toggle('mode-simple', uiMode === 'simple');
+      document.body.classList.toggle('mode-engineer', uiMode === 'engineer');
+      document.getElementById('btnSimpleMode').classList.toggle('active', uiMode === 'simple');
+      document.getElementById('btnEngineerMode').classList.toggle('active', uiMode === 'engineer');
+      if (uiMode === 'engineer' && lastImuSamples) {
+        drawImuChart(lastImuSamples, lastImuGesture);
+      }
+    }
+
+    function setPlainStatus(headline, detail, tone = 'ok') {
+      const hero = document.getElementById('statusHero');
+      hero.className = 'status-hero' + (tone === 'ok' ? '' : ' ' + tone);
+      document.getElementById('statusHeadline').textContent = headline;
+      document.getElementById('statusDetail').textContent = detail;
+    }
 
     function playChime(kind) {
       if (!document.getElementById('audioCuesToggle').checked) return;
@@ -409,6 +1101,18 @@
         gain.gain.setValueAtTime(0.06, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
         osc.start(now); osc.stop(now + 0.25);
+      } catch (_) {}
+    }
+
+    function speakBrowserTts(text) {
+      if (!text || !document.getElementById('browserTtsToggle').checked) return;
+      if (typeof window.speechSynthesis === 'undefined') return;
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.rate = 1.04;
+        utter.pitch = 1.0;
+        window.speechSynthesis.speak(utter);
       } catch (_) {}
     }
 
@@ -435,9 +1139,9 @@
       const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
       const ws = new WebSocket(`${proto}//${location.host}/v1/events`);
       const pill = document.getElementById('wsPill');
-      ws.onopen = () => { pill.textContent = 'WS: live'; pill.className = 'pill ok'; };
+      ws.onopen = () => { pill.textContent = 'WS: live'; pill.className = 'pill ok engineer-only'; };
       ws.onclose = () => {
-        pill.textContent = 'WS: reconnecting…'; pill.className = 'pill warn';
+        pill.textContent = 'WS: reconnecting…'; pill.className = 'pill warn engineer-only';
         setTimeout(connectWs, 1500);
       };
       ws.onmessage = (ev) => {
@@ -449,26 +1153,29 @@
           updateLed(p.color, p.pattern);
           cls = p.color === 'red' ? 'danger' : (p.color === 'amber' ? 'warn' : 'ok');
         } else if (name === 'audiod.tts') {
-          document.getElementById('ttsText').textContent = p.text || '';
+          const spoken = p.text || '';
+          document.getElementById('ttsText').textContent = spoken;
+          speakBrowserTts(spoken);
           cls = p.priority === 'high' ? 'danger' : 'ok';
         } else if (name === 'audiod.tone') {
           playChime(p.tone);
         } else if (name === 'sysd.thermal') {
           cls = p.thermal_state === 'nominal' ? 'ok' : 'warn';
         } else if (name === 'camerad.profile_changed') {
-          document.getElementById('profilePill').textContent = `Stream: ${p.profile}`;
+          updateCameraProfileUi(p.profile);
         }
         pushEvent(name, p, cls);
       };
     }
 
     function drawImuChart(samples, gesture) {
+      lastImuSamples = samples;
+      lastImuGesture = gesture;
       const canvas = document.getElementById('imuCanvas');
       const ctx = canvas.getContext('2d');
       const w = canvas.width, h = canvas.height;
       ctx.clearRect(0, 0, w, h);
 
-      // Grid lines
       ctx.strokeStyle = '#1b2636';
       ctx.lineWidth = 1;
       for (let y = 25; y < h; y += 35) {
@@ -494,11 +1201,10 @@
       const gz = samples.map(s => s.gz);
       const amag = samples.map(s => Math.sqrt(s.ax*s.ax + s.ay*s.ay + s.az*s.az) - 9.81);
 
-      plotSeries(gy, '#38d39f', 24, h / 2);      // pitch gy (green)
-      plotSeries(gz, '#38bdf8', 24, h / 2);      // yaw gz (cyan)
-      plotSeries(amag, '#f25f5c', 3.2, h / 2);   // dynamic accel (red)
+      plotSeries(gy, '#38d39f', 24, h / 2);
+      plotSeries(gz, '#38bdf8', 24, h / 2);
+      plotSeries(amag, '#f25f5c', 3.2, h / 2);
 
-      // Legend
       ctx.font = '11px monospace';
       ctx.fillStyle = '#38d39f'; ctx.fillText('— Pitch gy (nod)', 10, 16);
       ctx.fillStyle = '#38bdf8'; ctx.fillText('— Yaw gz (shake)', 140, 16);
@@ -506,12 +1212,66 @@
       ctx.fillStyle = '#e7eef7'; ctx.fillText(`Class: ${gesture.toUpperCase()}`, w - 115, 16);
     }
 
+    function updateCameraProfileUi(profile) {
+      if (!profile) return;
+      document.getElementById('profilePill').textContent = `Stream: ${profile}`;
+      const heading = document.getElementById('cameraHeading');
+      if (heading) {
+        heading.textContent = `Egocentric View (camerad · ${profile})`;
+      }
+    }
+
+    function updateFrameDisplay(frame, quality, verdict) {
+      if (frame && frame.jpeg_b64) {
+        document.getElementById('camImg').src = `data:image/jpeg;base64,${frame.jpeg_b64}`;
+        document.getElementById('frameIdLabel').textContent = `${frame.frame_id} · ${frame.stream_profile}`;
+        updateCameraProfileUi(frame.stream_profile);
+      }
+      if (quality) {
+        document.getElementById('hudNpu').textContent = quality.ok ? 'NPU Gate: PASS' : 'NPU Gate: REJECT';
+        document.getElementById('hudLuma').textContent = `Luma: ${quality.mean_luma}`;
+        document.getElementById('hudEdge').textContent = `Edge: ${quality.edge_energy}`;
+        document.getElementById('hudRed').textContent = `Red%: ${(quality.red_alert_ratio * 100).toFixed(2)}%`;
+      }
+      if (verdict) {
+        document.getElementById('hudVlm').textContent = verdict.hazards_detected.length
+          ? `VLM HAZARD: ${verdict.hazards_detected.join(', ')}`
+          : `VLM: ${verdict.detected_tags.join(', ') || 'checked'} (${Math.round(verdict.confidence * 100)}%)`;
+      } else if (quality && !quality.ok) {
+        document.getElementById('hudVlm').textContent = 'VLM: skipped (saved Wi-Fi/tokens)';
+      }
+    }
+
+    function syncSopDropdown(sopDetails, fallbackNames) {
+      const sel = document.getElementById('sopSelect');
+      const prev = sel.value;
+      availableSopDetails = sopDetails || [];
+      const items = availableSopDetails.length
+        ? availableSopDetails
+        : (fallbackNames || []).map(name => ({ filename: name, title: name, step_count: 0 }));
+      if (!items.length) return;
+
+      sel.innerHTML = '';
+      items.forEach(item => {
+        const opt = document.createElement('option');
+        opt.value = item.filename;
+        opt.textContent = item.step_count
+          ? `${item.title} (${item.step_count} steps)`
+          : item.filename;
+        sel.appendChild(opt);
+      });
+      if (items.some(i => i.filename === prev)) {
+        sel.value = prev;
+      }
+    }
+
     async function refreshState() {
       const res = await fetch('/cockpit/api/state');
       const data = await res.json();
       updateLed(data.led.color, data.led.pattern);
       const h = data.health;
-      document.getElementById('profilePill').textContent = `Stream: ${h.stream_profile}`;
+      currentTempC = h.temp_c;
+      updateCameraProfileUi(h.stream_profile);
       const tp = document.getElementById('tempPill');
       tp.textContent = `Temple: ${h.temp_c.toFixed(1)} °C`;
       tp.className = 'pill ' + (h.thermal_state === 'nominal' ? 'ok' : (h.thermal_state === 'critical' ? 'bad' : 'warn'));
@@ -519,6 +1279,18 @@
       document.getElementById('thermalHint').textContent = `${data.thermal.thermal_state} → ${data.thermal.recommended_profile}`;
       document.getElementById('tempSlider').value = h.temp_c;
       document.getElementById('tempVal').textContent = `${h.temp_c.toFixed(1)} °C`;
+      document.getElementById('simpleThermalLabel').textContent =
+        h.temp_c >= 44.0 ? '❄️ Cool Temple Back to 37.5 °C' : '🌡️ Simulate Hot Temple (47.5 °C)';
+
+      syncSopDropdown(data.available_sop_details, data.available_sops);
+      if (Array.isArray(data.sop_presets) && data.sop_presets.length) {
+        sopPresets = data.sop_presets;
+      }
+      if (data.last_session_dir) {
+        lastSessionDir = data.last_session_dir;
+        document.getElementById('verifyBtn').disabled = false;
+        document.getElementById('inspectReportBtn').classList.remove('hidden');
+      }
 
       const m = data.manifest;
       const box = document.getElementById('manifestBox');
@@ -532,6 +1304,7 @@
         line.textContent = `• ${objName} (${schema.service}): ${Object.keys(schema.methods).join(', ')}`;
         box.appendChild(line);
       });
+      return data;
     }
 
     async function captureScene(sceneHint, darkMode) {
@@ -541,21 +1314,31 @@
         body: JSON.stringify({ scene_hint: sceneHint, dark_mode: darkMode }),
       });
       const data = await res.json();
-      document.getElementById('camImg').src = `data:image/jpeg;base64,${data.frame.jpeg_b64}`;
-      document.getElementById('frameIdLabel').textContent = `${data.frame.frame_id} · ${data.frame.stream_profile}`;
-      const q = data.quality;
-      document.getElementById('hudNpu').textContent = q.ok ? 'NPU Gate: PASS' : 'NPU Gate: REJECT';
-      document.getElementById('hudLuma').textContent = `Luma: ${q.mean_luma}`;
-      document.getElementById('hudEdge').textContent = `Edge: ${q.edge_energy}`;
-      document.getElementById('hudRed').textContent = `Red%: ${(q.red_alert_ratio * 100).toFixed(2)}%`;
-      if (data.verdict) {
-        const v = data.verdict;
-        document.getElementById('hudVlm').textContent = v.hazards_detected.length
-          ? `VLM HAZARD: ${v.hazards_detected.join(',')}`
-          : `VLM: ${v.detected_tags.join(', ') || 'checked'} (${Math.round(v.confidence * 100)}%)`;
+      updateFrameDisplay(data.frame, data.quality, data.verdict);
+
+      if (!data.quality.ok) {
+        setPlainStatus(
+          'Frame Rejected by On-Device NPU Gate',
+          `Image too dark or blurry (${data.quality.reasons.join(', ')}). Skipped cloud VLM call to save battery & bandwidth.`,
+          'warn'
+        );
+      } else if (data.verdict && data.verdict.hazards_detected.length) {
+        setPlainStatus(
+          'Hazard Spotted — Stop & Inspect',
+          `${data.verdict.spoken_summary} (Detected: ${data.verdict.hazards_detected.join(', ')})`,
+          'danger'
+        );
       } else {
-        document.getElementById('hudVlm').textContent = 'VLM: skipped (saved Wi-Fi/tokens)';
+        const tags = data.verdict && data.verdict.detected_tags.length
+          ? data.verdict.detected_tags.join(', ').replace(/_/g, ' ')
+          : sceneHint.replace(/_/g, ' ');
+        setPlainStatus(
+          'All Clear — Safe Frame Verified',
+          `On-device NPU quality passed and VLM verified: ${tags}.`,
+          'ok'
+        );
       }
+      return data;
     }
 
     async function triggerImu(gestureHint) {
@@ -573,6 +1356,15 @@
       const badge = document.getElementById('gestureBadge');
       badge.textContent = `${d.gesture.toUpperCase()} (${Math.round(d.confidence * 100)}%)`;
       badge.className = 'badge ' + (d.gesture === 'impact' ? 'impact_alert' : (d.gesture === 'shake' ? 'rejected_by_operator' : 'passed'));
+
+      if (d.gesture === 'nod') {
+        setPlainStatus('Head Nod Confirmed', `Hands-free confirmation detected (${Math.round(d.confidence * 100)}% confidence).`, 'ok');
+      } else if (d.gesture === 'shake') {
+        setPlainStatus('Head Shake Detected', `Operator requested repeat / flag (${Math.round(d.confidence * 100)}% confidence).`, 'warn');
+      } else if (d.gesture === 'impact') {
+        setPlainStatus('Impact / Slip Alert Triggered', `High-G jolt (${d.peak_accel_mps2.toFixed(1)} m/s²). Halting checklist for worker safety.`, 'danger');
+      }
+      return data;
     }
 
     async function applyThermal(tempC) {
@@ -581,11 +1373,269 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ temp_c: tempC }),
       });
-      await res.json();
+      const data = await res.json();
       await refreshState();
+      if (data.thermal.thermal_state === 'nominal') {
+        setPlainStatus(
+          'Temple Temperature Nominal',
+          `Headset at ${data.health.temp_c.toFixed(1)} °C — running full ${data.health.stream_profile} stream.`,
+          'ok'
+        );
+      } else {
+        setPlainStatus(
+          `Thermal Governor Active (${data.thermal.thermal_state.toUpperCase()})`,
+          `Temple reached ${data.health.temp_c.toFixed(1)} °C — stepped camera down to ${data.health.stream_profile} to protect comfort.`,
+          'warn'
+        );
+      }
+      return data;
+    }
+
+    async function toggleThermalStress() {
+      const target = currentTempC >= 44.0 ? 37.5 : 47.5;
+      await applyThermal(target);
+    }
+
+    /* Interactive Step-by-Step SOP Walkthrough */
+    function renderWalkthroughSteps(plan, outcomes, currentIndex, finished) {
+      const box = document.getElementById('sopSteps');
+      box.innerHTML = '';
+      const outcomeById = {};
+      (outcomes || []).forEach(o => { outcomeById[o.step_id] = o; });
+
+      plan.forEach((step, idx) => {
+        const outcome = outcomeById[step.step_id];
+        const row = document.createElement('div');
+        const isCurrent = !finished && idx === currentIndex;
+        row.className = 'sop-step' + (isCurrent ? ' current' : '');
+
+        const left = document.createElement('div');
+        const strong = document.createElement('strong');
+        strong.textContent = `${idx + 1}. ${step.title}`;
+        left.appendChild(strong);
+
+        const meta = document.createElement('div');
+        meta.style.cssText = 'color:var(--muted);font-family:var(--font-mono);font-size:11px;margin-top:2px;';
+        if (outcome) {
+          meta.textContent = `${outcome.frame_id} · gesture=${outcome.gesture || '—'} · thermal=${outcome.thermal_state}`;
+        } else if (isCurrent) {
+          meta.textContent = 'Waiting for operator confirmation (Nod / Shake / Hazard)';
+        } else {
+          meta.textContent = `Target: ${step.target}`;
+        }
+        left.appendChild(meta);
+
+        const badge = document.createElement('span');
+        if (outcome) {
+          badge.className = 'badge ' + outcome.status;
+          badge.textContent = outcome.status.replace(/_/g, ' ');
+        } else if (isCurrent) {
+          badge.className = 'badge active';
+          badge.textContent = 'ACTIVE';
+        } else {
+          badge.className = 'badge pending';
+          badge.textContent = 'PENDING';
+        }
+
+        row.appendChild(left);
+        row.appendChild(badge);
+        box.appendChild(row);
+      });
+    }
+
+    function updateWalkthroughProgress(completed, total, percent, halted) {
+      document.getElementById('sopProgressWrap').classList.remove('hidden');
+      document.getElementById('sopProgressLabel').textContent = halted
+        ? `Walkthrough halted at step ${completed} of ${total}`
+        : `Step progress: ${completed} of ${total} completed`;
+      document.getElementById('sopProgressPercent').textContent = `${percent}%`;
+      const fill = document.getElementById('sopProgressFill');
+      fill.style.width = `${percent}%`;
+      fill.classList.toggle('halted', Boolean(halted));
+    }
+
+    async function startSopWalkthrough(sopNameOverride) {
+      const sel = document.getElementById('sopSelect');
+      const sopName = sopNameOverride || sel.value;
+      if (sopNameOverride && Array.from(sel.options).some(o => o.value === sopNameOverride)) {
+        sel.value = sopNameOverride;
+      }
+
+      const res = await fetch('/cockpit/api/sop/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sop_name: sopName }),
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        setPlainStatus('Could Not Start SOP', err.detail || 'SOP file not found.', 'warn');
+        return null;
+      }
+      const data = await res.json();
+      activeWalkthrough = {
+        session_id: data.session_id,
+        sop_title: data.sop_title,
+        steps_plan: data.steps_plan,
+        outcomes: [],
+        current_index: 0,
+        finished: false,
+      };
+
+      if (data.preview_frame) {
+        updateFrameDisplay(data.preview_frame, null, null);
+      }
+
+      const auditBadge = document.getElementById('auditBadge');
+      auditBadge.textContent = `Walkthrough active · 0/${data.total_steps}`;
+      auditBadge.className = 'pill warn';
+
+      updateWalkthroughProgress(0, data.total_steps, 0, false);
+
+      if (data.current_step) {
+        document.getElementById('activeStepCard').classList.remove('hidden');
+        document.getElementById('activeStepKicker').textContent = `STEP 1 OF ${data.total_steps} · ${data.sop_title}`;
+        document.getElementById('activeStepTitle').textContent = data.current_step.title;
+        document.getElementById('activeStepPrompt').textContent = data.current_step.spoken_prompt;
+        setPlainStatus(`SOP Started: ${data.sop_title}`, `Step 1: ${data.current_step.spoken_prompt}`, 'info');
+      }
+
+      renderWalkthroughSteps(data.steps_plan, [], 0, false);
+      return data;
+    }
+
+    async function submitSopStep(action) {
+      if (!activeWalkthrough || activeWalkthrough.finished) {
+        setPlainStatus('No Active Walkthrough', 'Start a step-by-step SOP first, or use Quick Run.', 'warn');
+        return null;
+      }
+      const res = await fetch('/cockpit/api/sop/step', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          session_id: activeWalkthrough.session_id,
+          action: action,
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        setPlainStatus('Step Action Notice', err.detail || 'Unable to advance step.', 'warn');
+        return null;
+      }
+      const data = await res.json();
+      updateFrameDisplay(data.frame, data.quality, data.verdict);
+      if (data.imu_samples && data.imu_samples.length && data.gesture) {
+        drawImuChart(data.imu_samples, data.gesture.gesture);
+        document.getElementById('mPitch').textContent = `${data.gesture.peak_pitch_rads.toFixed(2)} rad/s`;
+        document.getElementById('mYaw').textContent = `${data.gesture.peak_yaw_rads.toFixed(2)} rad/s`;
+        document.getElementById('mAccel').textContent = `${data.gesture.peak_accel_mps2.toFixed(2)} m/s²`;
+        const gBadge = document.getElementById('gestureBadge');
+        gBadge.textContent = `${data.gesture.gesture.toUpperCase()} (${Math.round(data.gesture.confidence * 100)}%)`;
+        gBadge.className = 'badge ' + (data.gesture.gesture === 'impact' ? 'impact_alert' : (data.gesture.gesture === 'shake' ? 'rejected_by_operator' : 'passed'));
+      }
+
+      activeWalkthrough.outcomes = data.steps;
+      activeWalkthrough.current_index = data.next_step ? data.next_step.index : activeWalkthrough.steps_plan.length;
+
+      updateWalkthroughProgress(data.progress.completed, data.progress.total, data.progress.percent, data.halted);
+      renderWalkthroughSteps(activeWalkthrough.steps_plan, data.steps, activeWalkthrough.current_index, !data.can_continue);
+
+      if (data.halted) {
+        const reason = data.outcome.status === 'hazard_blocked'
+          ? `Hazard detected (${(data.outcome.hazards || []).join(', ')}). Checklist halted safely.`
+          : 'Impact alert triggered. Checklist halted for worker safety.';
+        setPlainStatus('SOP Halted for Safety', reason, 'danger');
+        await finishSopWalkthrough(reason);
+      } else if (data.all_steps_done) {
+        setPlainStatus('All SOP Steps Complete', 'Finalizing synchronized session.json and SHA-256 audit chain…', 'ok');
+        await finishSopWalkthrough();
+      } else if (data.next_step) {
+        document.getElementById('activeStepKicker').textContent =
+          `STEP ${data.next_step.index + 1} OF ${data.progress.total} · ${activeWalkthrough.sop_title}`;
+        document.getElementById('activeStepTitle').textContent = data.next_step.title;
+        document.getElementById('activeStepPrompt').textContent = data.next_step.spoken_prompt;
+        const tone = data.outcome.status === 'passed' ? 'ok' : 'warn';
+        setPlainStatus(
+          `Step ${data.step_index + 1} ${data.outcome.status === 'passed' ? 'Confirmed' : 'Flagged'}`,
+          `Next — Step ${data.next_step.index + 1}: ${data.next_step.spoken_prompt}`,
+          tone
+        );
+      }
+      return data;
+    }
+
+    async function finishSopWalkthrough(haltReason) {
+      if (!activeWalkthrough) return null;
+      const res = await fetch('/cockpit/api/sop/finish', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ session_id: activeWalkthrough.session_id }),
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      activeWalkthrough.finished = true;
+      document.getElementById('activeStepCard').classList.add('hidden');
+      applyCompletedSessionSummary(data, haltReason);
+      renderWalkthroughSteps(activeWalkthrough.steps_plan, data.steps, activeWalkthrough.steps_plan.length, true);
+      activeWalkthrough = null;
+      await refreshState();
+      return data;
+    }
+
+    function applyCompletedSessionSummary(data, haltReason) {
+      lastSessionDir = data.session_dir;
+      latestSessionData = {
+        available: true,
+        session_dir: data.session_dir,
+        session_id: data.session_id,
+        audit_verified: data.audit_verified,
+        audit_entries: data.audit_entries,
+        audit_message: data.audit_message,
+        audit_tail_sha256: data.audit_tail_sha256 || null,
+        report_md: data.report_md,
+        session_json: data.session_json || null,
+      };
+      document.getElementById('verifyBtn').disabled = false;
+      document.getElementById('inspectReportBtn').classList.remove('hidden');
+
+      const auditBadge = document.getElementById('auditBadge');
+      auditBadge.textContent = `${data.overall_status} · SHA-256 ${data.audit_verified ? 'VERIFIED' : 'FAILED'} (${data.audit_entries} entries)`;
+      auditBadge.className = 'pill ' + (data.overall_status === 'completed' ? 'ok' : 'bad');
+
+      const tone = data.overall_status === 'completed' ? 'ok' : (data.overall_status.startsWith('halted') ? 'danger' : 'warn');
+      if (data.overall_status && data.overall_status.startsWith('halted')) {
+        let detailReason = haltReason || '';
+        if (!detailReason && Array.isArray(data.steps)) {
+          const hazardStep = data.steps.find(s => s.status === 'hazard_blocked');
+          const impactStep = data.steps.find(s => s.status === 'impact_alert');
+          if (hazardStep) {
+            const hList = (hazardStep.hazards || []).join(', ') || 'unspecified hazard';
+            detailReason = `Hazard detected (${hList}). Checklist halted safely.`;
+          } else if (impactStep) {
+            detailReason = 'Impact alert triggered. Checklist halted for worker safety.';
+          }
+        }
+        const title = data.overall_status === 'halted_hazard'
+          ? 'SOP Halted — Hazard Detected'
+          : 'SOP Halted — Impact Alert';
+        setPlainStatus(
+          title,
+          `${detailReason || 'Checklist halted for worker safety.'} SHA-256 audit verified (${data.audit_entries} entries).`,
+          'danger'
+        );
+      } else {
+        setPlainStatus(
+          `Inspection Exported: ${data.overall_status.replace(/_/g, ' ').toUpperCase()}`,
+          `SHA-256 audit chain verified (${data.audit_entries} entries). Open Report & Audit to inspect or test tamper detection.`,
+          tone
+        );
+      }
     }
 
     async function runSop(simulateHazard, simulateImpact) {
+      activeWalkthrough = null;
+      document.getElementById('activeStepCard').classList.add('hidden');
+      document.getElementById('sopProgressWrap').classList.add('hidden');
+
       const sopName = document.getElementById('sopSelect').value;
       const res = await fetch('/cockpit/api/run-sop', {
         method: 'POST',
@@ -597,25 +1647,31 @@
         }),
       });
       const data = await res.json();
-      lastSessionDir = data.session_dir;
-      document.getElementById('verifyBtn').disabled = false;
-
-      const auditBadge = document.getElementById('auditBadge');
-      auditBadge.textContent = `${data.overall_status} · SHA-256 ${data.audit_verified ? 'VERIFIED' : 'FAILED'} (${data.audit_entries} entries)`;
-      auditBadge.className = 'pill ' + (data.overall_status === 'completed' ? 'ok' : 'bad');
+      applyCompletedSessionSummary(data);
 
       const box = document.getElementById('sopSteps');
       box.innerHTML = '';
-      data.steps.forEach((s) => {
+      data.steps.forEach((s, idx) => {
         const row = document.createElement('div');
         row.className = 'sop-step';
-        row.innerHTML = `
-          <div><strong>${s.title}</strong> <span style="color:var(--muted);font-family:var(--font-mono);font-size:11px;">(${s.frame_id} · gesture=${s.gesture || '—'} · thermal=${s.thermal_state})</span></div>
-          <span class="badge ${s.status}">${s.status}</span>
-        `;
+        const left = document.createElement('div');
+        const strong = document.createElement('strong');
+        strong.textContent = `${idx + 1}. ${s.title}`;
+        const meta = document.createElement('span');
+        meta.style.cssText = 'color:var(--muted);font-family:var(--font-mono);font-size:11px;margin-left:6px;';
+        meta.textContent = `(${s.frame_id} · gesture=${s.gesture || '—'} · thermal=${s.thermal_state})`;
+        left.appendChild(strong);
+        left.appendChild(meta);
+
+        const badge = document.createElement('span');
+        badge.className = 'badge ' + s.status;
+        badge.textContent = s.status.replace(/_/g, ' ');
+        row.appendChild(left);
+        row.appendChild(badge);
         box.appendChild(row);
       });
       await refreshState();
+      return data;
     }
 
     async function verifyLastAudit() {
@@ -627,7 +1683,685 @@
       });
       const data = await res.json();
       pushEvent('audit.verified', data, data.verified ? 'ok' : 'danger');
+      setPlainStatus(
+        data.verified ? 'SHA-256 Audit Chain Verified' : 'Audit Verification Failed',
+        `${data.message} · session.json=${data.has_session_json ? 'OK' : 'missing'} · track.rgimu=${data.has_rgimu ? 'OK' : 'missing'}`,
+        data.verified ? 'ok' : 'danger'
+      );
+      return data;
     }
+
+    /* Inspection Report & Audit Drawer */
+    function renderSafeMarkdown(mdText) {
+      const container = document.getElementById('reportRendered');
+      container.innerHTML = '';
+      if (!mdText) {
+        container.textContent = 'No report.md available.';
+        return;
+      }
+      const lines = mdText.split('\n');
+      let ul = null;
+      let table = null;
+      let tbody = null;
+
+      const flushList = () => { if (ul) { container.appendChild(ul); ul = null; } };
+      const flushTable = () => { if (table) { container.appendChild(table); table = null; tbody = null; } };
+
+      lines.forEach((line) => {
+        const trimmed = line.trim();
+        if (!trimmed) {
+          flushList();
+          flushTable();
+          return;
+        }
+        if (trimmed.startsWith('# ')) {
+          flushList(); flushTable();
+          const h1 = document.createElement('h1');
+          h1.textContent = trimmed.slice(2);
+          container.appendChild(h1);
+        } else if (trimmed.startsWith('## ')) {
+          flushList(); flushTable();
+          const h2 = document.createElement('h2');
+          h2.textContent = trimmed.slice(3);
+          container.appendChild(h2);
+        } else if (trimmed.startsWith('> ')) {
+          flushList(); flushTable();
+          const bq = document.createElement('blockquote');
+          bq.textContent = trimmed.slice(2).replace(/\*\*/g, '');
+          container.appendChild(bq);
+        } else if (trimmed.startsWith('- ')) {
+          flushTable();
+          if (!ul) ul = document.createElement('ul');
+          const li = document.createElement('li');
+          li.textContent = trimmed.slice(2).replace(/\*\*/g, '').replace(/`/g, '');
+          ul.appendChild(li);
+        } else if (trimmed.startsWith('|')) {
+          flushList();
+          const cells = trimmed.split('|').slice(1, -1).map(c => c.trim().replace(/`/g, ''));
+          if (cells.every(c => /^-+$/.test(c))) return;
+          if (!table) {
+            table = document.createElement('table');
+            const thead = document.createElement('thead');
+            const tr = document.createElement('tr');
+            cells.forEach(c => {
+              const th = document.createElement('th');
+              th.textContent = c;
+              tr.appendChild(th);
+            });
+            thead.appendChild(tr);
+            table.appendChild(thead);
+            tbody = document.createElement('tbody');
+            table.appendChild(tbody);
+          } else {
+            const tr = document.createElement('tr');
+            cells.forEach(c => {
+              const td = document.createElement('td');
+              td.textContent = c;
+              tr.appendChild(td);
+            });
+            tbody.appendChild(tr);
+          }
+        } else {
+          flushList(); flushTable();
+          const p = document.createElement('p');
+          p.textContent = trimmed;
+          container.appendChild(p);
+        }
+      });
+      flushList();
+      flushTable();
+    }
+
+    function switchDrawerTab(tab) {
+      const tabs = ['report', 'session', 'tamper'];
+      tabs.forEach(t => {
+        const btn = document.getElementById('tabBtn' + t.charAt(0).toUpperCase() + t.slice(1));
+        const panel = document.getElementById('tabPanel' + t.charAt(0).toUpperCase() + t.slice(1));
+        btn.classList.toggle('active', t === tab);
+        if (latestSessionData && latestSessionData.available) {
+          panel.classList.toggle('hidden', t !== tab);
+        } else {
+          panel.classList.add('hidden');
+        }
+      });
+    }
+
+    async function loadLatestSessionIntoDrawer(preferredTab) {
+      const url = lastSessionDir
+        ? `/cockpit/api/session/latest?session_dir=${encodeURIComponent(lastSessionDir)}`
+        : '/cockpit/api/session/latest';
+      const res = await fetch(url);
+      const data = await res.json();
+      latestSessionData = data;
+
+      const empty = document.getElementById('drawerEmptyState');
+      if (!data.available) {
+        document.getElementById('drawerSessionSub').textContent = 'No session recorded yet';
+        empty.classList.remove('hidden');
+        ['tabPanelReport', 'tabPanelSession', 'tabPanelTamper'].forEach(id =>
+          document.getElementById(id).classList.add('hidden')
+        );
+        return data;
+      }
+
+      empty.classList.add('hidden');
+      lastSessionDir = data.session_dir;
+      document.getElementById('drawerSessionSub').textContent = `${data.session_id} · ${data.audit_entries} audit entries`;
+      const pill = document.getElementById('drawerVerifyPill');
+      pill.textContent = data.audit_verified ? `SHA-256 VERIFIED (${data.audit_entries} entries)` : 'SHA-256 FAILED';
+      pill.className = 'pill ' + (data.audit_verified ? 'ok' : 'bad');
+
+      renderSafeMarkdown(data.report_md || '');
+      document.getElementById('sessionJsonBox').textContent = JSON.stringify(data.session_json || {}, null, 2);
+
+      document.getElementById('auditSummaryTitle').textContent = data.audit_verified
+        ? `Real Session Verified (${data.audit_entries} SHA-256 entries)`
+        : 'Real Session Verification Failed';
+      document.getElementById('auditSummaryDetail').textContent =
+        `${data.audit_message} · Tail hash: ${(data.audit_tail_sha256 || '').slice(0, 24)}… · .rgimu track: ${data.has_rgimu ? 'present' : 'absent'}`;
+      document.getElementById('auditSummaryCard').className = 'status-hero ' + (data.audit_verified ? '' : 'danger');
+
+      if (data.audit_preview && data.audit_preview.length) {
+        document.getElementById('auditEntriesBox').textContent = data.audit_preview
+          .map(e => `#${e.seq}  ${e.event_type.padEnd(24, ' ')}  sha256=${e.entry_sha256}…`)
+          .join('\n');
+      }
+
+      switchDrawerTab(preferredTab || 'report');
+      return data;
+    }
+
+    async function openAuditDrawer(tab = 'report') {
+      document.getElementById('mcpModal').classList.remove('open');
+      document.getElementById('newSopModal').classList.remove('open');
+      document.getElementById('overlayBackdrop').classList.add('open');
+      document.getElementById('auditDrawer').classList.add('open');
+      await loadLatestSessionIntoDrawer(tab);
+    }
+
+    async function runTamperDemo() {
+      const btn = document.getElementById('tamperDemoBtn');
+      btn.disabled = true;
+      try {
+        const res = await fetch('/cockpit/api/tamper-demo', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ session_dir: lastSessionDir }),
+        });
+        if (!res.ok) {
+          const err = await res.json();
+          setPlainStatus('Tamper Demo Requires a Session', err.detail || 'Run an SOP first.', 'warn');
+          return null;
+        }
+        const data = await res.json();
+        const area = document.getElementById('tamperResultArea');
+        area.classList.remove('hidden');
+        area.innerHTML = '';
+
+        const steps = [
+          {
+            cls: 'tamper-step ok',
+            title: '1. Original audit_log.jsonl — VERIFIED ✓',
+            body: data.original_message,
+          },
+          {
+            cls: 'tamper-step caught',
+            title: '2. Temp Copy (1 Byte Flipped) — TAMPER CAUGHT ✕',
+            body: `${data.tamper_detail} → verify_audit_chain() returned: "${data.tampered_message}"`,
+          },
+          {
+            cls: 'tamper-step ok',
+            title: '3. Real Session on Disk — UNTOUCHED & VERIFIED ✓',
+            body: `${data.real_message} (zero modification to real audit bundle)`,
+          },
+        ];
+        steps.forEach(s => {
+          const div = document.createElement('div');
+          div.className = s.cls;
+          const t = document.createElement('div');
+          t.style.cssText = 'font-weight:700;font-size:13px;margin-bottom:3px;';
+          t.textContent = s.title;
+          const b = document.createElement('div');
+          b.style.cssText = 'font-size:12px;color:#cbd5e1;font-family:var(--font-mono);';
+          b.textContent = s.body;
+          div.appendChild(t);
+          div.appendChild(b);
+          area.appendChild(div);
+        });
+
+        setPlainStatus(
+          'Tamper Check Caught 1-Byte Modification',
+          `${data.tampered_message}. Real session file remains verified and untouched.`,
+          'ok'
+        );
+        return data;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    /* One-Click MCP Config Modal */
+    async function openMcpModal() {
+      document.getElementById('auditDrawer').classList.remove('open');
+      document.getElementById('newSopModal').classList.remove('open');
+      document.getElementById('overlayBackdrop').classList.add('open');
+      document.getElementById('mcpModal').classList.add('open');
+      if (!mcpConfigs) {
+        try {
+          const res = await fetch('/cockpit/api/mcp-config');
+          mcpConfigs = await res.json();
+        } catch (_) {
+          mcpConfigs = {
+            live_url: location.origin,
+            mock_config: {
+              mcpServers: {
+                'regoggles-copilot': {
+                  command: 'regoggles-copilot',
+                  args: ['mcp-server'],
+                  env: { REGOGGLES_MOCK: '1' },
+                },
+              },
+            },
+            live_config: {
+              mcpServers: {
+                'regoggles-copilot': {
+                  command: 'regoggles-copilot',
+                  args: ['mcp-server'],
+                  env: { REGOGGLES_URL: location.origin },
+                },
+              },
+            },
+          };
+        }
+      }
+      selectMcpMode(selectedMcpMode);
+    }
+
+    /* In-Browser "+ New SOP" Builder Modal */
+    function renderSopPresetButtons() {
+      const row = document.getElementById('sopPresetsRow');
+      row.innerHTML = '';
+      if (!sopPresets.length) {
+        row.textContent = 'No starter presets available.';
+        return;
+      }
+      sopPresets.forEach(p => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = selectedSopPresetKey === p.key ? 'accent' : '';
+        btn.textContent = `${p.key.toUpperCase()} (${p.steps.length} steps)`;
+        btn.onclick = () => applySopPreset(p.key);
+        row.appendChild(btn);
+      });
+    }
+
+    function applySopPreset(key) {
+      const preset = sopPresets.find(p => p.key === key);
+      if (!preset) return;
+      selectedSopPresetKey = key;
+      document.getElementById('newSopTitle').value = preset.title;
+      document.getElementById('newSopSteps').value = preset.steps.join('\n');
+      document.getElementById('newSopEnv').value = preset.environment || '';
+      document.getElementById('newSopError').classList.add('hidden');
+      renderSopPresetButtons();
+    }
+
+    async function openNewSopModal() {
+      document.getElementById('auditDrawer').classList.remove('open');
+      document.getElementById('mcpModal').classList.remove('open');
+      document.getElementById('overlayBackdrop').classList.add('open');
+      document.getElementById('newSopModal').classList.add('open');
+      document.getElementById('newSopError').classList.add('hidden');
+      if (!sopPresets.length) {
+        try {
+          const res = await fetch('/cockpit/api/sop/presets');
+          const data = await res.json();
+          sopPresets = data.presets || [];
+        } catch (_) {}
+      }
+      renderSopPresetButtons();
+      document.getElementById('newSopTitle').focus();
+    }
+
+    async function createCustomSop(autoStart) {
+      const title = document.getElementById('newSopTitle').value.trim();
+      const stepsRaw = document.getElementById('newSopSteps').value.trim();
+      const envVal = document.getElementById('newSopEnv').value.trim();
+      const tofRaw = document.getElementById('newSopTof').value.trim();
+      const errEl = document.getElementById('newSopError');
+      errEl.classList.add('hidden');
+
+      const payload = {
+        title: title,
+        steps: stepsRaw || null,
+        preset: (!title && !stepsRaw && selectedSopPresetKey) ? selectedSopPresetKey : (selectedSopPresetKey || null),
+        environment: envVal || null,
+        max_tof_distance_m: tofRaw ? parseFloat(tofRaw) : null,
+      };
+      if (stepsRaw) {
+        payload.steps = stepsRaw;
+      }
+
+      const btnA = document.getElementById('createSopBtn');
+      const btnB = document.getElementById('createAndRunSopBtn');
+      btnA.disabled = true;
+      btnB.disabled = true;
+      try {
+        const res = await fetch('/cockpit/api/sop/create', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          errEl.textContent = data.detail || 'Could not create SOP. Provide a title and at least one step (or pick a preset).';
+          errEl.classList.remove('hidden');
+          return null;
+        }
+        await refreshState();
+        const sel = document.getElementById('sopSelect');
+        sel.value = data.filename;
+        closeOverlays();
+        setPlainStatus(
+          `Created Custom SOP: ${data.title}`,
+          `Saved & schema-validated ${data.filename} (${data.step_count} steps). Ready for hands-free walkthrough.`,
+          'ok'
+        );
+        if (autoStart) {
+          await startSopWalkthrough(data.filename);
+        }
+        return data;
+      } finally {
+        btnA.disabled = false;
+        btnB.disabled = false;
+      }
+    }
+
+    function selectMcpMode(mode) {
+      selectedMcpMode = mode === 'live' ? 'live' : 'mock';
+      document.getElementById('mcpModeMock').className = selectedMcpMode === 'mock' ? 'accent' : '';
+      document.getElementById('mcpModeLive').className = selectedMcpMode === 'live' ? 'accent' : '';
+      if (!mcpConfigs) return;
+      const cfg = selectedMcpMode === 'mock' ? mcpConfigs.mock_config : mcpConfigs.live_config;
+      document.getElementById('mcpConfigCode').textContent = JSON.stringify(cfg, null, 2);
+      document.getElementById('mcpHintText').textContent = selectedMcpMode === 'mock'
+        ? 'Runs embedded mock reGoggles hardware — zero physical glasses required.'
+        : `Connects AI agents directly to gateway at ${mcpConfigs.live_url}.`;
+    }
+
+    async function copyTextWithFeedback(text, btnEl) {
+      if (!text) return;
+      let copied = false;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        try {
+          await navigator.clipboard.writeText(text);
+          copied = true;
+        } catch (_) {}
+      }
+      if (!copied) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); copied = true; } catch (_) {}
+        document.body.removeChild(ta);
+      }
+      if (btnEl) {
+        const orig = btnEl.textContent;
+        btnEl.textContent = copied ? '✓ Copied!' : 'Copy manually';
+        setTimeout(() => { btnEl.textContent = orig; }, 1600);
+      }
+    }
+
+    async function copyMcpConfig() {
+      const code = document.getElementById('mcpConfigCode').textContent;
+      await copyTextWithFeedback(code, document.getElementById('copyMcpJsonBtn'));
+    }
+
+    function closeOverlays() {
+      document.getElementById('overlayBackdrop').classList.remove('open');
+      document.getElementById('auditDrawer').classList.remove('open');
+      document.getElementById('mcpModal').classList.remove('open');
+      document.getElementById('newSopModal').classList.remove('open');
+    }
+
+    /* Hands-Free Voice & Text Command Router */
+    function initVoiceRecognition() {
+      const btn = document.getElementById('voiceMicBtn');
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        btn.disabled = true;
+        btn.textContent = '🎤 Voice N/A';
+        btn.title = 'Browser Web Speech Recognition is unavailable here; type any command in the box instead.';
+        return;
+      }
+      recognition = new SR();
+      recognition.lang = 'en-US';
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+      recognition.onstart = () => {
+        isListeningVoice = true;
+        btn.classList.add('mic-listening');
+        btn.textContent = '🎤 Listening…';
+        document.getElementById('commandFeedback').textContent = 'Listening for spoken command…';
+      };
+      recognition.onend = () => {
+        isListeningVoice = false;
+        btn.classList.remove('mic-listening');
+        btn.textContent = '🎤 Voice';
+      };
+      recognition.onerror = () => {
+        document.getElementById('commandFeedback').textContent = 'Voice capture paused. You can type commands anytime.';
+      };
+      recognition.onresult = (ev) => {
+        const transcript = ev.results[0][0].transcript || '';
+        document.getElementById('commandInput').value = transcript;
+        executeCommand(transcript);
+      };
+    }
+
+    function toggleVoiceRecognition() {
+      if (!recognition) return;
+      if (isListeningVoice) {
+        recognition.stop();
+      } else {
+        try { recognition.start(); } catch (_) {}
+      }
+    }
+
+    function runCommandInput() {
+      const input = document.getElementById('commandInput');
+      const raw = input.value.trim();
+      if (!raw) return;
+      executeCommand(raw);
+      input.value = '';
+    }
+
+    function findSopByKeyword(keyword) {
+      const kw = keyword.toLowerCase();
+      const hit = availableSopDetails.find(
+        s => s.filename.toLowerCase().includes(kw) || s.title.toLowerCase().includes(kw)
+      );
+      return hit ? hit.filename : null;
+    }
+
+    async function executeCommand(rawText) {
+      const trimmed = (rawText || '').trim();
+      const cmd = trimmed.toLowerCase();
+      const fb = document.getElementById('commandFeedback');
+      if (!cmd) return;
+
+      // 1. Parse via unified offline WQ7036AX parser (/cockpit/api/voice-intent)
+      let intent = { action: 'unknown', confidence: 0, normalized_text: cmd, args: {} };
+      try {
+        const res = await fetch('/cockpit/api/voice-intent', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: trimmed }),
+        });
+        if (res.ok) {
+          intent = await res.json();
+        }
+      } catch (_) {}
+
+      const pct = Math.round((intent.confidence || 0) * 100);
+      const wakeTag = intent.args && intent.args.wake_word_stripped ? ' · wake stripped' : '';
+      const intentPrefix = intent.action !== 'unknown'
+        ? `WQ7036AX intent: ${intent.action} (${pct}%${wakeTag})`
+        : '';
+
+      // 2. Dispatch safety-critical & canonical voice_intents.py actions first
+      if (intent.action === 'hazard_stop') {
+        fb.textContent = `${intentPrefix} → Inject Hazard / Halt`;
+        await shortcutAction('hazard');
+        return;
+      }
+      if (intent.action === 'start_sop') {
+        const sopFile = intent.args && intent.args.sop_file ? intent.args.sop_file.split('/').pop() : '';
+        const sopKey = intent.args && intent.args.sop_key ? intent.args.sop_key : '';
+        const target = (sopFile && availableSopDetails.some(s => s.filename === sopFile))
+          ? sopFile
+          : (findSopByKeyword(sopKey) || sopFile || document.getElementById('sopSelect').value);
+        fb.textContent = `${intentPrefix} → Start ${target}`;
+        await startSopWalkthrough(target);
+        return;
+      }
+      if (intent.action === 'confirm') {
+        fb.textContent = `${intentPrefix} → Head Nod / Confirm`;
+        await shortcutAction('nod');
+        return;
+      }
+      if (intent.action === 'flag_issue') {
+        fb.textContent = `${intentPrefix} → Head Shake / Flag`;
+        await shortcutAction('shake');
+        return;
+      }
+      if (intent.action === 'repeat') {
+        if (activeWalkthrough && !activeWalkthrough.finished) {
+          const curStep = activeWalkthrough.steps_plan[activeWalkthrough.current_index];
+          const promptText = curStep ? curStep.spoken_prompt : 'Repeating active step.';
+          fb.textContent = `${intentPrefix} → Replaying step prompt`;
+          setPlainStatus('Repeating Active Step Prompt', promptText, 'info');
+          speakBrowserTts(promptText);
+          await fetch('/cockpit/api/speak', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: promptText.slice(0, 155), tone: 'warn' }),
+          });
+        } else {
+          fb.textContent = `${intentPrefix} → Head Shake / Repeat`;
+          await shortcutAction('shake');
+        }
+        return;
+      }
+      if (intent.action === 'capture_photo') {
+        fb.textContent = `${intentPrefix} → Capture Frame`;
+        await captureScene('ppe_and_zone', false);
+        return;
+      }
+      if (intent.action === 'check_thermal') {
+        if (/\b(cool|normal temp|reset temp)\b/.test(cmd)) {
+          fb.textContent = `${intentPrefix} → Cool Temple (37.5 °C)`;
+          await applyThermal(37.5);
+          return;
+        }
+        if (/\b(throttle|stress|toggle thermal|simulate hot)\b/.test(cmd)) {
+          fb.textContent = `${intentPrefix} → Toggle Thermal Stress`;
+          await toggleThermalStress();
+          return;
+        }
+        const st = await refreshState();
+        const h = st.health;
+        const summary = `Temple temperature ${h.temp_c.toFixed(1)} °C (${h.thermal_state}), camera stream ${h.stream_profile}.`;
+        fb.textContent = `${intentPrefix} → ${summary}`;
+        setPlainStatus('Sealed-Temple Thermal Telemetry', summary, h.thermal_state === 'nominal' ? 'ok' : 'warn');
+        speakBrowserTts(summary);
+        return;
+      }
+      if (intent.action === 'check_battery') {
+        const st = await refreshState();
+        const h = st.health;
+        const summary = `Battery ${Math.round(h.battery_pct)}% remaining · eMMC ${h.emmc_free_gb.toFixed(1)} GB free.`;
+        fb.textContent = `${intentPrefix} → ${summary}`;
+        setPlainStatus('Headset Power & Storage', summary, h.battery_pct >= 25 ? 'ok' : 'warn');
+        speakBrowserTts(summary);
+        return;
+      }
+      if (intent.action === 'device_status') {
+        const st = await refreshState();
+        const h = st.health;
+        const summary = `Temple ${h.temp_c.toFixed(1)} °C (${h.thermal_state}), stream ${h.stream_profile}, battery ${Math.round(h.battery_pct)}%, ToF ${st.tof_distance_m !== null ? st.tof_distance_m.toFixed(2) + ' m' : 'absent'}.`;
+        fb.textContent = `${intentPrefix} → ${summary}`;
+        setPlainStatus('Live Headset Status', summary, h.thermal_state === 'nominal' ? 'ok' : 'warn');
+        speakBrowserTts(summary);
+        return;
+      }
+      if (intent.action === 'help') {
+        const helpText = 'Voice intents: confirm/nod, repeat that, flag issue/shake, stop hazard, take photo, how hot, battery, status, start loto/cnc/forklift. UI commands: new sop, tamper, mcp, throttle, cool, showcase, engineer, simple.';
+        fb.textContent = `${intentPrefix} → ${helpText}`;
+        setPlainStatus('Voice & Cockpit Command Help', helpText, 'info');
+        return;
+      }
+
+      // 3. Cockpit UI-local convenience commands
+      if (/\b(impact|fall|slip)\b/.test(cmd)) {
+        fb.textContent = `UI command "${cmd}" → Impact Alert`;
+        if (activeWalkthrough && !activeWalkthrough.finished) {
+          await submitSopStep('impact');
+        } else {
+          await triggerImu('impact');
+        }
+      } else if (/\b(dark|low light|blur)\b/.test(cmd)) {
+        fb.textContent = `UI command "${cmd}" → Low-Light NPU Reject`;
+        await captureScene('cnc_guarding', true);
+      } else if (/\b(cool|normal temp|reset temp)\b/.test(cmd)) {
+        fb.textContent = `UI command "${cmd}" → Cool Temple (37.5 °C)`;
+        await applyThermal(37.5);
+      } else if (/\b(throttle|heat|hot|stress)\b/.test(cmd)) {
+        fb.textContent = `UI command "${cmd}" → Toggle Thermal Stress`;
+        await toggleThermalStress();
+      } else if (/\b(new sop|create sop|build sop)\b/.test(cmd)) {
+        fb.textContent = `UI command "${cmd}" → Open + New SOP Builder`;
+        await openNewSopModal();
+      } else if (/\b(finish|export|complete)\b/.test(cmd)) {
+        fb.textContent = `UI command "${cmd}" → Finish Walkthrough`;
+        await finishSopWalkthrough();
+      } else if (/\b(showcase|demo|60s)\b/.test(cmd)) {
+        fb.textContent = `UI command "${cmd}" → Run 60s Guided Showcase`;
+        await runGuidedShowcase();
+      } else if (/\b(tamper|audit|report)\b/.test(cmd)) {
+        fb.textContent = `UI command "${cmd}" → Open Report & Tamper Check`;
+        await openAuditDrawer('tamper');
+        if (lastSessionDir) await runTamperDemo();
+      } else if (/\b(mcp|config)\b/.test(cmd)) {
+        fb.textContent = `UI command "${cmd}" → Open MCP Config Modal`;
+        await openMcpModal();
+      } else if (/\b(engineer|telemetry)\b/.test(cmd)) {
+        fb.textContent = `UI command "${cmd}" → Engineer Telemetry Mode`;
+        setUiMode('engineer');
+      } else if (/\b(simple|easy)\b/.test(cmd)) {
+        fb.textContent = `UI command "${cmd}" → Simple Mode`;
+        setUiMode('simple');
+      } else {
+        const tip = (intent.args && intent.args.suggestion)
+          || 'Try "nod", "shake", "hazard", "how hot", "start loto", "start forklift", "new sop", or "status".';
+        fb.textContent = `Unknown command "${rawText}". ${tip}`;
+      }
+    }
+
+    async function shortcutAction(kind) {
+      if (kind === 'capture') {
+        await captureScene('ppe_and_zone', false);
+      } else if (kind === 'nod') {
+        if (activeWalkthrough && !activeWalkthrough.finished) {
+          await submitSopStep('nod');
+        } else {
+          await triggerImu('nod');
+        }
+      } else if (kind === 'shake') {
+        if (activeWalkthrough && !activeWalkthrough.finished) {
+          await submitSopStep('shake');
+        } else {
+          await triggerImu('shake');
+        }
+      } else if (kind === 'hazard') {
+        if (activeWalkthrough && !activeWalkthrough.finished) {
+          await submitSopStep('hazard');
+        } else {
+          await captureScene('hazard_live_bus', false);
+        }
+      } else if (kind === 'thermal') {
+        await toggleThermalStress();
+      } else if (kind === 'showcase') {
+        await runGuidedShowcase();
+      }
+    }
+
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape') {
+        closeOverlays();
+        return;
+      }
+      const tag = (ev.target && ev.target.tagName || '').toUpperCase();
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (ev.target && ev.target.isContentEditable)) {
+        return;
+      }
+      if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+
+      if (ev.code === 'Space') {
+        ev.preventDefault();
+        shortcutAction('capture');
+      } else {
+        const key = ev.key.toLowerCase();
+        if (key === 'n') shortcutAction('nod');
+        else if (key === 's') shortcutAction('shake');
+        else if (key === 'h') shortcutAction('hazard');
+        else if (key === 't') shortcutAction('thermal');
+        else if (key === 'g') shortcutAction('showcase');
+      }
+    });
 
     async function runGuidedShowcase() {
       const btn = document.getElementById('showcaseBtn');
@@ -653,6 +2387,7 @@
       }
     }
 
+    initVoiceRecognition();
     connectWs();
     refreshState();
     captureScene('ppe_and_zone', false);

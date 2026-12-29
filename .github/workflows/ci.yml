@@ -13,11 +13,22 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
       - name: Install package and dev dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
+      - name: Verify cockpit_ui.html inline JS syntax and zero-CDN policy
+        run: |
+          python -c "import pathlib, re; html = pathlib.Path('src/regoggles_copilot/cockpit_ui.html').read_text(encoding='utf-8'); assert 'http://' not in html and 'https://' not in html, 'External URL found in cockpit_ui.html'; scripts = re.findall(r'<script[^>]*>(.*?)</script>', html, re.S); assert scripts, 'No inline script found'; pathlib.Path('/tmp/cockpit_inline.js').write_text('\n'.join(scripts), encoding='utf-8')"
+          node --check /tmp/cockpit_inline.js
       - name: Run unit and integration tests
         run: pytest -v
-      - name: Run end-to-end offline mock demo
-        run: regoggles-copilot demo --output-dir /tmp/ci-session
+      - name: Run environment and SOP doctor check
+        run: regoggles-copilot doctor
+      - name: Run end-to-end offline mock demo and ROS 2 dry-run
+        run: |
+          regoggles-copilot demo --output-dir /tmp/ci-session
+          regoggles-copilot ros2-bridge --mock --dry-run --ticks 2

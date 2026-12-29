@@ -1,0 +1,40 @@
+id: warehouse_forklift_walkaround_v1
+title: "Warehouse Forklift Pre-Shift Walkaround Check"
+version: "1.0.0"
+environment: "Warehouse loading bay (high-ambient noise, audio-first + IMU nod/shake confirmation)"
+safety_notice: >
+  Decision-support checklist only. Does NOT replace OSHA 29 CFR 1910.178 powered
+  industrial truck pre-shift inspections, certified operator training, or physical lockout.
+steps:
+  - id: verify_forks_and_mast
+    title: "Inspect Forks, Load Backrest & Mast Chains"
+    spoken_prompt: "Step one. Check forks, backrest, and mast chains for cracks or bends. Nod to confirm."
+    visual_check:
+      target: "forklift_forks_mast"
+      required_tags: ["forks_level", "mast_chains_intact", "backrest_secure"]
+      hazard_tags: ["bent_fork", "cracked_weld", "slack_mast_chain"]
+      min_confidence: 0.72
+    confirm_mode: "nod_or_voice"
+    max_tof_distance_m: 2.0
+
+  - id: verify_horn_beacon_mirrors
+    title: "Verify Warning Horn, Amber Beacon & Safety Mirrors"
+    spoken_prompt: "Step two. Check amber beacon, safety mirrors, and test warning horn. Nod to confirm."
+    visual_check:
+      target: "forklift_horn_beacon"
+      required_tags: ["beacon_lit", "mirrors_clean", "horn_audible"]
+      hazard_tags: ["beacon_inoperative", "mirror_broken", "horn_silent"]
+      min_confidence: 0.72
+    confirm_mode: "nod_or_voice"
+    max_tof_distance_m: 1.8
+
+  - id: verify_hydraulics_and_tires
+    title: "Inspect Hydraulic Hoses, Floor Leaks & Tires"
+    spoken_prompt: "Step three. Scan under chassis for hydraulic leaks and check tire condition. Nod to complete."
+    visual_check:
+      target: "forklift_hydraulics_tires"
+      required_tags: ["hoses_dry", "floor_clear_of_oil", "tires_intact"]
+      hazard_tags: ["hydraulic_leak", "damaged_tire", "oil_spill"]
+      min_confidence: 0.75
+    confirm_mode: "nod_or_voice"
+    max_tof_distance_m: 1.5
