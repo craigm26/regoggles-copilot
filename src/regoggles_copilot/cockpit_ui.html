@@ -1,0 +1,662 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>reGoggles Copilot — Live Industrial Telemetry Cockpit</title>
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --panel: #121923;
+      --panel-2: #17212e;
+      --border: #253447;
+      --text: #e7eef7;
+      --muted: #8ea1b8;
+      --green: #38d39f;
+      --seeed: #8cc63f;
+      --amber: #f5b942;
+      --red: #f25f5c;
+      --cyan: #38bdf8;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      line-height: 1.4;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 12px 20px;
+      background: linear-gradient(90deg, #101722, #141f2d);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .led-dot {
+      width: 14px; height: 14px; border-radius: 50%;
+      background: #475569;
+      box-shadow: 0 0 10px rgba(71,85,105,0.6);
+      transition: background 0.2s, box-shadow 0.2s;
+    }
+    .led-green { background: var(--green); box-shadow: 0 0 14px var(--green); }
+    .led-amber { background: var(--amber); box-shadow: 0 0 14px var(--amber); }
+    .led-red   { background: var(--red);   box-shadow: 0 0 16px var(--red); }
+    @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0.25; } }
+    .led-blink { animation: blink 0.8s infinite; }
+    .title { font-weight: 700; font-size: 16px; letter-spacing: 0.2px; }
+    .subtitle { font-size: 12px; color: var(--muted); }
+    .pill-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .pill {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+    }
+    .pill.ok { border-color: rgba(56,211,159,0.5); color: var(--green); }
+    .pill.warn { border-color: rgba(245,185,66,0.5); color: var(--amber); }
+    .pill.bad { border-color: rgba(242,95,92,0.6); color: var(--red); }
+
+    .banner {
+      padding: 7px 20px;
+      font-size: 12px;
+      color: #cbd5e1;
+      background: rgba(140, 198, 63, 0.08);
+      border-bottom: 1px solid rgba(140, 198, 63, 0.22);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    main {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr 0.95fr;
+      gap: 14px;
+      padding: 14px 20px 24px;
+      max-width: 1640px;
+      margin: 0 auto;
+    }
+    @media (max-width: 1180px) {
+      main { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 780px) {
+      main { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card h2 {
+      margin: 0;
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .viewport-wrap {
+      position: relative;
+      background: #070a0e;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      aspect-ratio: 16 / 9;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .viewport-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .hud-overlay {
+      position: absolute;
+      inset: 8px;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+    .hud-row { display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+    .hud-chip {
+      background: rgba(11, 15, 20, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 3px 8px;
+      border-radius: 5px;
+    }
+    .controls { display: flex; flex-wrap: wrap; gap: 7px; }
+    button, select {
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 11px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      cursor: pointer;
+      transition: transform 0.08s, border-color 0.15s, background 0.15s;
+    }
+    button:hover { border-color: var(--cyan); background: #1d2b3b; }
+    button:active { transform: translateY(1px); }
+    button.primary { background: #1f4f2b; border-color: var(--seeed); color: #ecfccb; }
+    button.primary:hover { background: #296638; }
+    button.warn { background: #422e0c; border-color: var(--amber); color: #fef3c7; }
+    button.danger { background: #4a171c; border-color: var(--red); color: #fee2e2; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    canvas#imuCanvas {
+      width: 100%;
+      height: 195px;
+      background: #080c12;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      display: block;
+    }
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .metric {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 10px;
+    }
+    .metric .k { font-size: 10px; text-transform: uppercase; color: var(--muted); }
+    .metric .v { font-family: var(--font-mono); font-size: 15px; font-weight: 700; margin-top: 2px; }
+
+    .feed {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      background: #070b10;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      height: 245px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .event-line {
+      padding: 4px 6px;
+      border-left: 3px solid var(--cyan);
+      background: rgba(255,255,255,0.025);
+      border-radius: 0 4px 4px 0;
+      word-break: break-word;
+    }
+    .event-line.warn { border-left-color: var(--amber); }
+    .event-line.danger { border-left-color: var(--red); }
+    .event-line.ok { border-left-color: var(--green); }
+
+    .sop-steps { display: flex; flex-direction: column; gap: 6px; }
+    .sop-step {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 7px 10px;
+      font-size: 12px;
+    }
+    .badge {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      text-transform: uppercase;
+    }
+    .badge.passed { background: rgba(56,211,159,0.18); color: var(--green); }
+    .badge.hazard_blocked, .badge.impact_alert { background: rgba(242,95,92,0.2); color: var(--red); }
+    .badge.rejected_by_operator, .badge.quality_failed { background: rgba(245,185,66,0.2); color: var(--amber); }
+
+    .tts-box {
+      background: #0b131d;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 13px;
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+    }
+    .slider-row input[type=range] { flex: 1; accent-color: var(--amber); }
+    .span-2 { grid-column: span 2; }
+    @media (max-width: 1180px) { .span-2 { grid-column: span 1; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div id="ledDot" class="led-dot" title="Peripheral iod LED"></div>
+      <div>
+        <div class="title">reGoggles Copilot — Live Industrial Telemetry Cockpit</div>
+        <div class="subtitle">Seeed Studio reGoggles A1011 · Allwinner V881M3-WB2 (1 TOPS NPU) + WQ7036AX Audio · Screenless Hands-Free AI</div>
+      </div>
+    </div>
+    <div class="pill-row">
+      <span id="wsPill" class="pill warn">WS: connecting…</span>
+      <span id="profilePill" class="pill ok">Stream: 1080p_eis</span>
+      <span id="tempPill" class="pill ok">Temple: 37.5 °C</span>
+      <span id="tofPill" class="pill ok">ToF: 0.85 m</span>
+      <button id="showcaseBtn" class="primary" onclick="runGuidedShowcase()">▶ Run 60s Guided Showcase</button>
+    </div>
+  </header>
+
+  <div class="banner">
+    <span><strong>Advisory Decision-Support Only (0 PL/SIL):</strong> Software vision/IMU checks never replace certified PPE, LOTO meters, physical guarding, or hardwired ISO 13850 E-stops.</span>
+    <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+      <input id="audioCuesToggle" type="checkbox" checked /> Web Audio Chimes
+    </label>
+  </div>
+
+  <main>
+    <!-- Column 1: Egocentric Feed + NPU Quality + Scene Controls -->
+    <section class="card">
+      <h2>
+        <span>Egocentric Feed (camerad · 12MP / 1080p EIS)</span>
+        <span id="frameIdLabel" style="font-family:var(--font-mono);color:var(--cyan);">idle</span>
+      </h2>
+      <div class="viewport-wrap">
+        <img id="camImg" alt="Egocentric camera feed" />
+        <div class="hud-overlay">
+          <div class="hud-row">
+            <span id="hudNpu" class="hud-chip">NPU Gate: waiting</span>
+            <span id="hudVlm" class="hud-chip">VLM: ready</span>
+          </div>
+          <div class="hud-row">
+            <span id="hudLuma" class="hud-chip">Luma: --</span>
+            <span id="hudEdge" class="hud-chip">Edge: --</span>
+            <span id="hudRed" class="hud-chip">Red%: --</span>
+          </div>
+        </div>
+      </div>
+      <div class="tts-box">
+        <div><span style="color:var(--cyan);font-weight:700;">audiod TTS:</span> <span id="ttsText">Ready for hands-free SOP inspection.</span></div>
+      </div>
+      <div class="controls">
+        <button onclick="captureScene('ppe_and_zone', false)">PPE &amp; Clear Zone</button>
+        <button onclick="captureScene('disconnect_switch', false)">Disconnect OFF</button>
+        <button onclick="captureScene('voltage_meter', false)">Zero-Volt Meter</button>
+        <button class="danger" onclick="captureScene('hazard_live_bus', false)">⚠ Inject Live Bus Hazard</button>
+        <button class="warn" onclick="captureScene('cnc_guarding', true)">🌑 Low-Light NPU Reject</button>
+      </div>
+    </section>
+
+    <!-- Column 2: 6-Axis IMU Waveform + Gesture Controls + Thermal Governor -->
+    <section class="card">
+      <h2>
+        <span>6-Axis IMU Gesture Detector (sensord · NumPy)</span>
+        <span id="gestureBadge" class="badge passed">IDLE</span>
+      </h2>
+      <canvas id="imuCanvas" width="560" height="195"></canvas>
+      <div class="metrics-grid">
+        <div class="metric"><div class="k">Pitch Peak (gy)</div><div id="mPitch" class="v">0.00 rad/s</div></div>
+        <div class="metric"><div class="k">Yaw Peak (gz)</div><div id="mYaw" class="v">0.00 rad/s</div></div>
+        <div class="metric"><div class="k">Peak |Accel|</div><div id="mAccel" class="v">9.81 m/s²</div></div>
+      </div>
+      <div class="controls">
+        <button class="primary" onclick="triggerImu('nod')">✓ Head Nod (Confirm)</button>
+        <button class="warn" onclick="triggerImu('shake')">↺ Head Shake (Repeat)</button>
+        <button class="danger" onclick="triggerImu('impact')">⚡ Impact / Slip Alert</button>
+        <button onclick="triggerImu('idle')">Idle</button>
+      </div>
+      <div style="border-top:1px solid var(--border);padding-top:10px;display:flex;flex-direction:column;gap:7px;">
+        <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);">
+          <span><strong>Sealed-Temple Thermal Governor (sysd)</strong></span>
+          <span id="thermalHint" style="font-family:var(--font-mono);color:var(--green);">nominal → 1080p_eis</span>
+        </div>
+        <div class="slider-row">
+          <span>35 °C</span>
+          <input id="tempSlider" type="range" min="35" max="55" step="0.5" value="37.5" oninput="document.getElementById('tempVal').textContent = this.value + ' °C'" onchange="applyThermal(parseFloat(this.value))" />
+          <span id="tempVal" style="font-family:var(--font-mono);width:52px;text-align:right;">37.5 °C</span>
+          <button class="warn" onclick="applyThermal(47.5)">47.5 °C Throttle</button>
+          <button onclick="applyThermal(37.5)">Cool</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Column 3: Live WebSocket /v1/events Stream -->
+    <section class="card">
+      <h2>
+        <span>Live WebSocket Stream (/v1/events)</span>
+        <button style="padding:3px 8px;font-size:11px;" onclick="document.getElementById('eventFeed').innerHTML=''">Clear</button>
+      </h2>
+      <div id="eventFeed" class="feed"></div>
+      <div style="font-size:11px;color:var(--muted);">
+        Unified control plane: <code>POST /v1/call</code> · <code>GET /v1/manifest</code> · <code>WS /v1/events</code>
+      </div>
+    </section>
+
+    <!-- Bottom Wide Row: Hands-Free SOP Runner + SHA-256 Audit Chain -->
+    <section class="card span-2">
+      <h2>
+        <span>Hands-Free YAML SOP Runner &amp; Synchronized Audit Export</span>
+        <span id="auditBadge" class="pill">No session yet</span>
+      </h2>
+      <div class="controls">
+        <select id="sopSelect">
+          <option value="electrical_panel_loto.yaml">electrical_panel_loto.yaml (4-step LOTO)</option>
+          <option value="cnc_pre_shift_safety.yaml">cnc_pre_shift_safety.yaml (2-step CNC)</option>
+        </select>
+        <button class="primary" onclick="runSop(false, false)">Run Full SOP (All Nod)</button>
+        <button class="danger" onclick="runSop(true, false)">Run SOP + Hazard Halt</button>
+        <button class="warn" onclick="runSop(false, true)">Run SOP + Impact Halt</button>
+        <button id="verifyBtn" disabled onclick="verifyLastAudit()">Verify SHA-256 Chain</button>
+      </div>
+      <div id="sopSteps" class="sop-steps">
+        <div style="font-size:12px;color:var(--muted);">Run an SOP to inspect step verdicts, synced <code>session.json</code>, <code>.rgimu</code> tracks, and SHA-256 audit chain integrity.</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2><span>Hardware Capabilities (api.manifest)</span></h2>
+      <div id="manifestBox" class="feed" style="height:175px;">Loading manifest…</div>
+    </section>
+  </main>
+
+  <script>
+    let lastSessionDir = null;
+    let audioCtx = null;
+
+    function playChime(kind) {
+      if (!document.getElementById('audioCuesToggle').checked) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        const now = audioCtx.currentTime;
+        const freqs = { confirm: [587, 880], warn: [440, 370], hazard: [880, 260], start: [523, 659] };
+        const [f1, f2] = freqs[kind] || [520, 520];
+        osc.type = kind === 'hazard' ? 'sawtooth' : 'sine';
+        osc.frequency.setValueAtTime(f1, now);
+        osc.frequency.linearRampToValueAtTime(f2, now + 0.14);
+        gain.gain.setValueAtTime(0.06, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+        osc.start(now); osc.stop(now + 0.25);
+      } catch (_) {}
+    }
+
+    function updateLed(color, pattern) {
+      const dot = document.getElementById('ledDot');
+      dot.className = 'led-dot';
+      if (color === 'green') dot.classList.add('led-green');
+      if (color === 'amber') dot.classList.add('led-amber');
+      if (color === 'red') dot.classList.add('led-red');
+      if (pattern === 'blink') dot.classList.add('led-blink');
+    }
+
+    function pushEvent(evtName, payload, cls = '') {
+      const feed = document.getElementById('eventFeed');
+      const div = document.createElement('div');
+      div.className = 'event-line ' + cls;
+      const ts = new Date().toLocaleTimeString();
+      div.textContent = `[${ts}] ${evtName} ${JSON.stringify(payload)}`;
+      feed.prepend(div);
+      while (feed.children.length > 60) feed.removeChild(feed.lastChild);
+    }
+
+    function connectWs() {
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const ws = new WebSocket(`${proto}//${location.host}/v1/events`);
+      const pill = document.getElementById('wsPill');
+      ws.onopen = () => { pill.textContent = 'WS: live'; pill.className = 'pill ok'; };
+      ws.onclose = () => {
+        pill.textContent = 'WS: reconnecting…'; pill.className = 'pill warn';
+        setTimeout(connectWs, 1500);
+      };
+      ws.onmessage = (ev) => {
+        const msg = JSON.parse(ev.data);
+        const name = msg.event || 'event';
+        const p = msg.payload || {};
+        let cls = '';
+        if (name === 'iod.led') {
+          updateLed(p.color, p.pattern);
+          cls = p.color === 'red' ? 'danger' : (p.color === 'amber' ? 'warn' : 'ok');
+        } else if (name === 'audiod.tts') {
+          document.getElementById('ttsText').textContent = p.text || '';
+          cls = p.priority === 'high' ? 'danger' : 'ok';
+        } else if (name === 'audiod.tone') {
+          playChime(p.tone);
+        } else if (name === 'sysd.thermal') {
+          cls = p.thermal_state === 'nominal' ? 'ok' : 'warn';
+        } else if (name === 'camerad.profile_changed') {
+          document.getElementById('profilePill').textContent = `Stream: ${p.profile}`;
+        }
+        pushEvent(name, p, cls);
+      };
+    }
+
+    function drawImuChart(samples, gesture) {
+      const canvas = document.getElementById('imuCanvas');
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      // Grid lines
+      ctx.strokeStyle = '#1b2636';
+      ctx.lineWidth = 1;
+      for (let y = 25; y < h; y += 35) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+      }
+      ctx.strokeStyle = '#2d3f57';
+      ctx.beginPath(); ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke();
+
+      if (!samples || !samples.length) return;
+      const plotSeries = (values, color, scale, offsetY) => {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        values.forEach((v, idx) => {
+          const x = (idx / Math.max(1, values.length - 1)) * (w - 16) + 8;
+          const y = offsetY - v * scale;
+          if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      };
+
+      const gy = samples.map(s => s.gy);
+      const gz = samples.map(s => s.gz);
+      const amag = samples.map(s => Math.sqrt(s.ax*s.ax + s.ay*s.ay + s.az*s.az) - 9.81);
+
+      plotSeries(gy, '#38d39f', 24, h / 2);      // pitch gy (green)
+      plotSeries(gz, '#38bdf8', 24, h / 2);      // yaw gz (cyan)
+      plotSeries(amag, '#f25f5c', 3.2, h / 2);   // dynamic accel (red)
+
+      // Legend
+      ctx.font = '11px monospace';
+      ctx.fillStyle = '#38d39f'; ctx.fillText('— Pitch gy (nod)', 10, 16);
+      ctx.fillStyle = '#38bdf8'; ctx.fillText('— Yaw gz (shake)', 140, 16);
+      ctx.fillStyle = '#f25f5c'; ctx.fillText('— Δ|Accel| (impact)', 275, 16);
+      ctx.fillStyle = '#e7eef7'; ctx.fillText(`Class: ${gesture.toUpperCase()}`, w - 115, 16);
+    }
+
+    async function refreshState() {
+      const res = await fetch('/cockpit/api/state');
+      const data = await res.json();
+      updateLed(data.led.color, data.led.pattern);
+      const h = data.health;
+      document.getElementById('profilePill').textContent = `Stream: ${h.stream_profile}`;
+      const tp = document.getElementById('tempPill');
+      tp.textContent = `Temple: ${h.temp_c.toFixed(1)} °C`;
+      tp.className = 'pill ' + (h.thermal_state === 'nominal' ? 'ok' : (h.thermal_state === 'critical' ? 'bad' : 'warn'));
+      document.getElementById('tofPill').textContent = data.tof_distance_m !== null ? `ToF: ${data.tof_distance_m.toFixed(2)} m` : 'ToF: absent';
+      document.getElementById('thermalHint').textContent = `${data.thermal.thermal_state} → ${data.thermal.recommended_profile}`;
+      document.getElementById('tempSlider').value = h.temp_c;
+      document.getElementById('tempVal').textContent = `${h.temp_c.toFixed(1)} °C`;
+
+      const m = data.manifest;
+      const box = document.getElementById('manifestBox');
+      box.innerHTML = '';
+      const header = document.createElement('div');
+      header.textContent = `${m.device_model} | ${m.soc} | ${m.npu_tops} TOPS NPU | ${m.ram_mb} MB RAM | ${m.storage_gb} GB eMMC`;
+      header.style.color = '#8cc63f';
+      box.appendChild(header);
+      Object.entries(m.objects).forEach(([objName, schema]) => {
+        const line = document.createElement('div');
+        line.textContent = `• ${objName} (${schema.service}): ${Object.keys(schema.methods).join(', ')}`;
+        box.appendChild(line);
+      });
+    }
+
+    async function captureScene(sceneHint, darkMode) {
+      const res = await fetch('/cockpit/api/capture', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scene_hint: sceneHint, dark_mode: darkMode }),
+      });
+      const data = await res.json();
+      document.getElementById('camImg').src = `data:image/jpeg;base64,${data.frame.jpeg_b64}`;
+      document.getElementById('frameIdLabel').textContent = `${data.frame.frame_id} · ${data.frame.stream_profile}`;
+      const q = data.quality;
+      document.getElementById('hudNpu').textContent = q.ok ? 'NPU Gate: PASS' : 'NPU Gate: REJECT';
+      document.getElementById('hudLuma').textContent = `Luma: ${q.mean_luma}`;
+      document.getElementById('hudEdge').textContent = `Edge: ${q.edge_energy}`;
+      document.getElementById('hudRed').textContent = `Red%: ${(q.red_alert_ratio * 100).toFixed(2)}%`;
+      if (data.verdict) {
+        const v = data.verdict;
+        document.getElementById('hudVlm').textContent = v.hazards_detected.length
+          ? `VLM HAZARD: ${v.hazards_detected.join(',')}`
+          : `VLM: ${v.detected_tags.join(', ') || 'checked'} (${Math.round(v.confidence * 100)}%)`;
+      } else {
+        document.getElementById('hudVlm').textContent = 'VLM: skipped (saved Wi-Fi/tokens)';
+      }
+    }
+
+    async function triggerImu(gestureHint) {
+      const res = await fetch('/cockpit/api/imu', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ gesture_hint: gestureHint }),
+      });
+      const data = await res.json();
+      const d = data.detection;
+      drawImuChart(data.samples, d.gesture);
+      document.getElementById('mPitch').textContent = `${d.peak_pitch_rads.toFixed(2)} rad/s`;
+      document.getElementById('mYaw').textContent = `${d.peak_yaw_rads.toFixed(2)} rad/s`;
+      document.getElementById('mAccel').textContent = `${d.peak_accel_mps2.toFixed(2)} m/s²`;
+      const badge = document.getElementById('gestureBadge');
+      badge.textContent = `${d.gesture.toUpperCase()} (${Math.round(d.confidence * 100)}%)`;
+      badge.className = 'badge ' + (d.gesture === 'impact' ? 'impact_alert' : (d.gesture === 'shake' ? 'rejected_by_operator' : 'passed'));
+    }
+
+    async function applyThermal(tempC) {
+      const res = await fetch('/cockpit/api/thermal', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ temp_c: tempC }),
+      });
+      await res.json();
+      await refreshState();
+    }
+
+    async function runSop(simulateHazard, simulateImpact) {
+      const sopName = document.getElementById('sopSelect').value;
+      const res = await fetch('/cockpit/api/run-sop', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sop_name: sopName,
+          simulate_hazard: simulateHazard,
+          simulate_impact: simulateImpact,
+        }),
+      });
+      const data = await res.json();
+      lastSessionDir = data.session_dir;
+      document.getElementById('verifyBtn').disabled = false;
+
+      const auditBadge = document.getElementById('auditBadge');
+      auditBadge.textContent = `${data.overall_status} · SHA-256 ${data.audit_verified ? 'VERIFIED' : 'FAILED'} (${data.audit_entries} entries)`;
+      auditBadge.className = 'pill ' + (data.overall_status === 'completed' ? 'ok' : 'bad');
+
+      const box = document.getElementById('sopSteps');
+      box.innerHTML = '';
+      data.steps.forEach((s) => {
+        const row = document.createElement('div');
+        row.className = 'sop-step';
+        row.innerHTML = `
+          <div><strong>${s.title}</strong> <span style="color:var(--muted);font-family:var(--font-mono);font-size:11px;">(${s.frame_id} · gesture=${s.gesture || '—'} · thermal=${s.thermal_state})</span></div>
+          <span class="badge ${s.status}">${s.status}</span>
+        `;
+        box.appendChild(row);
+      });
+      await refreshState();
+    }
+
+    async function verifyLastAudit() {
+      if (!lastSessionDir) return;
+      const res = await fetch('/cockpit/api/verify-audit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ session_dir: lastSessionDir }),
+      });
+      const data = await res.json();
+      pushEvent('audit.verified', data, data.verified ? 'ok' : 'danger');
+    }
+
+    async function runGuidedShowcase() {
+      const btn = document.getElementById('showcaseBtn');
+      btn.disabled = true;
+      const wait = (ms) => new Promise(r => setTimeout(r, ms));
+      try {
+        await applyThermal(37.5);
+        await captureScene('ppe_and_zone', false);
+        await wait(1100);
+        await triggerImu('nod');
+        await wait(1200);
+        await captureScene('cnc_guarding', true);
+        await wait(1100);
+        await applyThermal(47.5);
+        await wait(1200);
+        await captureScene('hazard_live_bus', false);
+        await wait(1200);
+        await applyThermal(37.5);
+        await runSop(false, false);
+        await verifyLastAudit();
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    connectWs();
+    refreshState();
+    captureScene('ppe_and_zone', false);
+    triggerImu('idle');
+  </script>
+</body>
+</html>

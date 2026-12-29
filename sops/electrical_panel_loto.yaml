@@ -1,0 +1,51 @@
+id: electrical_panel_loto_v1
+title: "Electrical Cabinet Lockout/Tagout (LOTO) Pre-Work Check"
+version: "1.0.0"
+environment: "High-noise industrial floor (audio-first + IMU nod/shake confirmation)"
+safety_notice: >
+  Decision-support checklist only. Does NOT replace certified LOTO procedures,
+  voltage-testing instruments, PPE certification, or physical safety controllers.
+steps:
+  - id: verify_ppe_and_clear_zone
+    title: "Confirm Insulated Gloves & Clear Arc-Flash Boundary"
+    spoken_prompt: "Step one. Check insulated gloves and clear the panel zone. Nod to confirm."
+    visual_check:
+      target: "ppe_and_zone"
+      required_tags: ["insulated_gloves", "clear_floor"]
+      hazard_tags: ["standing_water", "exposed_live_bus"]
+      min_confidence: 0.70
+    confirm_mode: "nod_or_voice"
+    max_tof_distance_m: 1.8
+
+  - id: verify_disconnect_lever
+    title: "Verify Main Disconnect Lever in OFF Position"
+    spoken_prompt: "Step two. Inspect main disconnect handle. Confirm lever is fully down in OFF."
+    visual_check:
+      target: "disconnect_switch"
+      required_tags: ["lever_off"]
+      hazard_tags: ["lever_on", "arc_damage"]
+      min_confidence: 0.75
+    confirm_mode: "nod_or_voice"
+    max_tof_distance_m: 1.2
+
+  - id: verify_padlock_and_tag
+    title: "Confirm Personal Padlock & Danger Tag Applied"
+    spoken_prompt: "Step three. Confirm personal padlock and signed danger tag are locked on the hasp."
+    visual_check:
+      target: "loto_hasp"
+      required_tags: ["padlock_closed", "danger_tag_visible"]
+      hazard_tags: ["unlocked_hasp"]
+      min_confidence: 0.75
+    confirm_mode: "nod_or_voice"
+    max_tof_distance_m: 1.0
+
+  - id: verify_zero_energy_meter
+    title: "Confirm Zero-Energy Meter Reading (Live-Dead-Live)"
+    spoken_prompt: "Step four. Show meter display reading zero volts after live-dead-live check. Nod to complete."
+    visual_check:
+      target: "voltage_meter"
+      required_tags: ["meter_zero_volts"]
+      hazard_tags: ["nonzero_voltage"]
+      min_confidence: 0.80
+    confirm_mode: "nod_or_voice"
+    max_tof_distance_m: 0.9

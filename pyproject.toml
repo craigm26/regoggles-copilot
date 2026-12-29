@@ -1,0 +1,62 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "regoggles-copilot"
+version = "0.1.0"
+description = "Hands-Free Industrial AI Copilot & Safety Assistant for Seeed Studio reGoggles (Model A1011)"
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.11"
+authors = [
+  { name = "Craig Merry", email = "craigm26@gmail.com" }
+]
+
+[project.urls]
+Homepage = "https://github.com/craigm26/regoggles-copilot"
+Repository = "https://github.com/craigm26/regoggles-copilot"
+Issues = "https://github.com/craigm26/regoggles-copilot/issues"
+keywords = [
+  "regoggles",
+  "seeed-studio",
+  "industrial-ai",
+  "wearable-ai",
+  "edge-ai",
+  "mcp",
+  "ros2",
+  "computer-vision",
+]
+dependencies = [
+  "fastapi>=0.110.0",
+  "uvicorn>=0.29.0",
+  "httpx>=0.27.0",
+  "websockets>=12.0",
+  "pydantic>=2.6.0",
+  "numpy>=1.26.0",
+  "Pillow>=10.2.0",
+  "PyYAML>=6.0.1",
+  "mcp>=1.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0.0",
+  "pytest-asyncio>=0.23.0",
+]
+
+[project.scripts]
+regoggles-copilot = "regoggles_copilot.cli:main"
+regoggles-mock = "regoggles_copilot.mock_gateway:run_cli"
+regoggles-mcp = "regoggles_copilot.bridges.mcp_server:run_cli"
+regoggles-cockpit = "regoggles_copilot.cockpit:run_cli"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+regoggles_copilot = ["*.html"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

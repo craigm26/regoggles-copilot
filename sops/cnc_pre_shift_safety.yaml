@@ -1,0 +1,28 @@
+id: cnc_pre_shift_safety_v1
+title: "CNC Workcell Pre-Shift Visual & Guarding Check"
+version: "1.0.0"
+environment: "Machine shop floor"
+safety_notice: >
+  Decision-support checklist only. Never bypass physical interlocks or hardwired E-stops.
+steps:
+  - id: verify_door_interlock
+    title: "Inspect Enclosure Guarding & E-Stop Mushroom Button"
+    spoken_prompt: "Check CNC enclosure window and unobstructed red E-stop button. Nod to confirm."
+    visual_check:
+      target: "cnc_guarding"
+      required_tags: ["guard_intact", "estop_unobstructed"]
+      hazard_tags: ["cracked_polycarbonate", "estop_blocked"]
+      min_confidence: 0.75
+    confirm_mode: "nod_or_voice"
+    max_tof_distance_m: 1.5
+
+  - id: verify_coolant_gauge
+    title: "Inspect Coolant Level & Pressure Gauge"
+    spoken_prompt: "Look at coolant sight glass and line pressure gauge. Nod when ready."
+    visual_check:
+      target: "coolant_gauge"
+      required_tags: ["pressure_green_zone", "coolant_level_ok"]
+      hazard_tags: ["pressure_red_zone", "coolant_leak"]
+      min_confidence: 0.72
+    confirm_mode: "nod_or_voice"
+    max_tof_distance_m: 1.2
